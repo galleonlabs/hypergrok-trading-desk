@@ -4,7 +4,7 @@
 The release contains seven role profiles, seventeen skills and read-only Python tools. In Grok Bot, setup builds seven Bots, a six-Bot Trading Floor and a desk record. Other runtimes load the roles as subagents or labelled passes. Ask for a market brief, a sized ticket, a backtest or a review; each role reports its evidence.
 
 **What do I need to start?**
-For a terminal demo, run the [keyless Opening Bell](../README.md#try-it-now-no-keys) with Python 3. For Grok Bot, paste the [release-pinned setup prompt](../README.md#start) into your Bot. The [shared template](https://x.ai/bot/NNOcKGP7qdJe8o6OmUMpr) returned 404 on 26 November. See the [publication record](GROK_BOT_TEMPLATE.md) for its last verified release.
+For a terminal demo, run the [keyless Opening Bell](../README.md#try-it-now-no-keys) with Python 3. For Grok Bot, paste the [release-pinned setup prompt](../README.md#start) into your Bot. Or add the [shared template](https://x.ai/bot/uc8vfk8qGNPpnkhGM-XCN), republished from v1.10.0 on 1 December. See the [publication record](GROK_BOT_TEMPLATE.md) for its last verified release.
 
 **What does the desk doctor inspect?**
 The release version, the SETUP tag pin, the presence of every published skill and role, each skill's bytes against the release manifest, the desk folders and record when `--desk-root` is set, and a public Hyperliquid `allMids` response. When it reads that record, a private-key label or a 32-byte hex key fails the check, and the doctor does not print the value. An account address, a commit or a bare hash still passes. It does not read environment variables, the secret store or account state, and it never calls the exchange write endpoint.

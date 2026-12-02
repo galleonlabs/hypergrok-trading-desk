@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.2 - 2026-12-02
+
++ Link npm, the plugin listings and the README to the [HyperGrok product page](https://andrewwilkinson.io/tools/hypergrok/).
+
 ## 1.10.1 - 2026-12-02
 
 + Handle interrupted HTTP responses across the market, sizing, account and doctor commands. The CLIs return structured failures when an upstream response is incomplete.

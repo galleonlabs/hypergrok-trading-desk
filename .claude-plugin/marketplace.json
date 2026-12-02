@@ -6,18 +6,18 @@
   },
   "metadata": {
     "description": "Hyperliquid trading desk roles and skills for Claude Code",
-    "version": "1.10.1"
+    "version": "1.10.2"
   },
   "plugins": [
     {
       "name": "hypergrok",
       "source": "./",
       "description": "Turn your agent into a 7-role Hyperliquid trading desk: research, risk, execution and review.",
-      "version": "1.10.1",
+      "version": "1.10.2",
       "author": {
         "name": "Andrew Wilkinson"
       },
-      "homepage": "https://github.com/galleonlabs/hypergrok-trading-desk",
+      "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
       "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
       "license": "MIT",
       "keywords": ["hyperliquid", "trading-desk", "agents", "grok-bot"]

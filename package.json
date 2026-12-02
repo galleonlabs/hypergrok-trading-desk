@@ -1,6 +1,6 @@
 {
   "name": "hypergrok-trading-desk",
-  "version": "1.10.1",
+  "version": "1.10.2",
   "description": "HyperGrok instructions, seventeen skills, seven role profiles and read-only Python tools for a user-approved Hyperliquid trading desk.",
   "license": "MIT",
   "author": {
@@ -13,7 +13,7 @@
     "type": "git",
     "url": "git+https://github.com/galleonlabs/hypergrok-trading-desk.git"
   },
-  "homepage": "https://github.com/galleonlabs/hypergrok-trading-desk#readme",
+  "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
   "bugs": {
     "url": "https://github.com/galleonlabs/hypergrok-trading-desk/issues"
   },

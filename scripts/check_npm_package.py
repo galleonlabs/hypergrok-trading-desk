@@ -14,8 +14,9 @@ import re
 import sys
 import tarfile
 
+from check_manifests import PRODUCT_HOMEPAGE, REPOSITORY
+
 NAME = "hypergrok-trading-desk"
-REPOSITORY = "https://github.com/galleonlabs/hypergrok-trading-desk"
 ROOT_FILES = (
     "AGENTS.md", "ATTRIBUTION.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GEMINI.md",
     "LICENSE", "README.md", "SECURITY.md", "SETUP.md", "plugin.json", "skills/README.md",
@@ -94,6 +95,8 @@ def check(root):
         errors.append("package.json: version must match plugin.json")
     if package.get("license") != "MIT" or package.get("license") != plugin.get("license"):
         errors.append("package.json: license must be MIT and match plugin.json")
+    if package.get("homepage") != PRODUCT_HOMEPAGE:
+        errors.append("package.json: homepage must name the canonical product page")
     if package.get("repository") != {"type": "git", "url": f"git+{REPOSITORY}.git"}:
         errors.append("package.json: repository must name the canonical GitHub repository")
     if plugin.get("repository") != REPOSITORY:

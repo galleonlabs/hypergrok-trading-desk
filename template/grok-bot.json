@@ -4,15 +4,15 @@
   "publicShareUrl": null,
   "name": "HyperGrok Desk Lead",
   "title": "Seven-agent Hyperliquid trading desk",
-  "description": "Builds and verifies a seven-agent Hyperliquid trading desk from the reviewed HyperGrok v1.10.1 release. Starts research-only with live public market data: no wallet, secret or order.",
+  "description": "Builds and verifies a seven-agent Hyperliquid trading desk from the reviewed HyperGrok v1.10.2 release. Starts research-only with live public market data: no wallet, secret or order.",
   "author": "Galleon Labs",
   "avatar": "assets/mascot.jpg",
   "startMessage": "Start the desk.",
   "source": {
     "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
-    "release": "v1.10.1",
-    "bootstrap": "https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.1/skills/hypergrok-bootstrap/SKILL.md",
-    "runbook": "https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.1/SETUP.md"
+    "release": "v1.10.2",
+    "bootstrap": "https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.2/skills/hypergrok-bootstrap/SKILL.md",
+    "runbook": "https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.2/SETUP.md"
   },
   "templateSkillNames": [
     "hypergrok-bootstrap"
@@ -26,7 +26,7 @@
     {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "0759e23359f533b0b99562239f6fd50490891b519fadd83777498efa8bf0b996"},
     {"name": "desk-strategy-lab", "path": "skills/desk-strategy-lab/SKILL.md", "sha256": "785673898009c11a375ef5ef9585494e6d0ff9dcc5bcd9a7e102f0974f6ede99"},
     {"name": "desk-trade-lifecycle", "path": "skills/desk-trade-lifecycle/SKILL.md", "sha256": "898bf8975ab9d8b9e7a1d9e809dfe8525c6eb7b3492993cb80d7e52356332ac0"},
-    {"name": "hypergrok-bootstrap", "path": "skills/hypergrok-bootstrap/SKILL.md", "sha256": "15c5e7e11080540cf089379bcd0e2a300e23224434c1b08c99627a4900d8f737"},
+    {"name": "hypergrok-bootstrap", "path": "skills/hypergrok-bootstrap/SKILL.md", "sha256": "edbd0154ea9d8c5707652862bb30b86ade02927679124f2e677daf1b42ec732b"},
     {"name": "hyperliquid-account", "path": "skills/hyperliquid-account/SKILL.md", "sha256": "1bee4b199d7fc8010449be264349faf11b99db06b70573540be2f104a8952c47"},
     {"name": "hyperliquid-advanced", "path": "skills/hyperliquid-advanced/SKILL.md", "sha256": "aeb3bac229fc15d171a87799864184e183c980b29f182f33c8b6dd3f60d47842"},
     {"name": "hyperliquid-api-reference", "path": "skills/hyperliquid-api-reference/SKILL.md", "sha256": "dd063e8f55bc637368fadad96062c2df22e86764df693f131994187dbea28748"},

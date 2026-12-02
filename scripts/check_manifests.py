@@ -17,6 +17,8 @@ import sys
 CANONICAL_NAME = "hypergrok"
 REPOSITORY = "https://github.com/galleonlabs/hypergrok-trading-desk"
 
+PRODUCT_HOMEPAGE = "https://andrewwilkinson.io/tools/hypergrok/"
+
 MANIFESTS = [
     "plugin.json",
     ".claude-plugin/plugin.json",
@@ -445,9 +447,9 @@ def main(root):
                     f"{rel}: {prefix}version '{declared}' does not match "
                     f"{MANIFESTS[0]} version '{version}'"
                 )
-            for key in ("repository", "homepage"):
-                if key in entry and entry[key] != REPOSITORY:
-                    errors.append(f"{rel}: {prefix}{key} '{entry[key]}' should be '{REPOSITORY}'")
+            for key, expected_url in (("repository", REPOSITORY), ("homepage", PRODUCT_HOMEPAGE)):
+                if key in entry and entry[key] != expected_url:
+                    errors.append(f"{rel}: {prefix}{key} '{entry[key]}' should be '{expected_url}'")
             check_paths(root, rel, prefix, entry, errors)
             if rel in PINNED_SOURCE_MANIFESTS and prefix:
                 check_pinned_source(rel, prefix, entry, version, errors)

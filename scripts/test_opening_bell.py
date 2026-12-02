@@ -163,11 +163,14 @@ class OpeningBellTest(unittest.TestCase):
 
     def test_failed_reads_are_reported_in_plain_words(self):
         import urllib.error
-        cases = ((urllib.error.HTTPError("u", 500, "Internal Server Error", None, None), "HTTP 500, which it does for a coin or DEX it does not list"),
+        from http.client import BadStatusLine, IncompleteRead
+        cases = ((urllib.error.HTTPError("u", 500, "Internal Server Error", None, None), "HTTP 500; it does that for a coin or DEX it does not list"),
+                 (IncompleteRead(b"partial"), "incomplete or invalid HTTP response"),
+                 (BadStatusLine("invalid headers"), "incomplete or invalid HTTP response"),
                  (urllib.error.URLError(TimeoutError("timed out")), "timed out; check the connection or raise --timeout"),
                  (urllib.error.URLError(ConnectionRefusedError(61, "Connection refused")), "cannot reach the API: Connection refused"))
         for error, expected in cases:
-            with self.subTest(expected=expected), patch.object(opening_bell, "post_info", side_effect=error), \
+            with self.subTest(expected=expected), patch.object(urllib.request, "urlopen", side_effect=error), \
                     redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
                 self.assertEqual(opening_bell.main(["--coin", "nodex:ETH"]), 1)
             self.assertIn(expected, errors.getvalue())

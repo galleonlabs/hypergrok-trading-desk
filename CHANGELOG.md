@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.10.1 - 2026-12-02
+
++ Handle interrupted HTTP responses across the market, sizing, account and doctor commands. The CLIs return structured failures when an upstream response is incomplete.
++ Update the optional Python SDK to 0.24.1 and viem to 2.58.8. The Python SDK corrects slippage price precision on HIP-3 perpetuals. Refresh the skills installer and direct Grok Bot users to the pinned bootstrap while the shared template is unavailable.
 
 + Publish and verify the 1.10.0 Grok Bot template on its existing public share.
 

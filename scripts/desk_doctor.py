@@ -8,7 +8,6 @@ import json
 import os
 import re
 import sys
-import urllib.request
 from dataclasses import asdict, dataclass
 
 from cli_contract import (
@@ -20,6 +19,7 @@ from cli_contract import (
     network_label,
     network_settings,
 )
+from opening_bell import post_info
 import standing_mandate
 
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -230,15 +230,8 @@ def check_mandate(root: str) -> Check:
 
 
 def check_public_api(base_url: str, timeout: float) -> Check:
-    request = urllib.request.Request(
-        f"{base_url.rstrip('/')}/info",
-        data=b'{"type":"allMids"}',
-        headers={"Content-Type": "application/json", "User-Agent": "hypergrok-desk-doctor/1.0"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.load(response)
+        payload = post_info(base_url, {"type": "allMids"}, timeout, "hypergrok-desk-doctor/1.0")
         if not isinstance(payload, dict) or not payload.get("ETH"):
             return Check("FAIL", "public API", "allMids response did not contain ETH")
         return Check("PASS", "public API", f"{network_label(base_url)} /info allMids answered without a key")

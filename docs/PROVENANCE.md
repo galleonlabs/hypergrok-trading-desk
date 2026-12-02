@@ -5,7 +5,7 @@ Everything here is original prose and original snippets, written against public 
 | Source | Used for | Licence |
 | --- | --- | --- |
 | [Hyperliquid docs](https://hyperliquid.gitbook.io/hyperliquid-docs) | every endpoint, action, field, limit and error string in the `hyperliquid-*` skills | public docs |
-| [hyperliquid-python-sdk](https://github.com/hyperliquid-dex/hyperliquid-python-sdk) 0.24.0 | Python calls in the skills; the SDK the desk installs | MIT |
+| [hyperliquid-python-sdk](https://github.com/hyperliquid-dex/hyperliquid-python-sdk) 0.24.1 | Python calls in the skills; the SDK the desk installs | MIT |
 | [@nktkas/hyperliquid](https://github.com/nktkas/hyperliquid) 0.33.3 | TypeScript calls and formatting helpers | MIT |
 | [decimal.js](https://github.com/MikeMcl/decimal.js) 10.6.0 | Exact decimal arithmetic in the TypeScript bound example; install separately | MIT |
 | [Grok Bot docs](https://docs.x.ai/grok-bot), [Cursor help](https://cursor.com/help/grok-bot/faqs) | Bots, group chats, shared computer, skills, routines, approvals, secrets | public docs |
@@ -82,3 +82,9 @@ Rechecked the eight `hyperliquid-*` skills against the official docs and unsigne
 Corrected: default `l2Book` reach (about 11 bps on ETH and 3 on BTC on this read; `nSigFigs: 4` reaches 20 to 200 bps depending on the price's leading digits); agent-signable `cDeposit2` and `agentSetAbstraction` per the [exchange endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint), which the desk forbids by rule; `modify` without `always_place` overriding a resting `Gtc` replacement to `Alo`; the WebSocket server closing a connection it has not sent to for 60 seconds ([timeouts and heartbeats](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/timeouts-and-heartbeats)); a batch of n counting n times against the address limit and the 50,000 daily user-action cap for unified and portfolio-margin accounts ([rate limits](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/rate-limits-and-user-limits), [abstraction modes](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes)); partial liquidation in 20% steps above 100,000 USDC of position ([liquidations](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations)); HIP-4 outcome ids ([asset ids](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids)); HTTP 500 for an unknown `dex`; and response fields the reference omitted (`collateralToken`, `dayBaseVlm`, `users`, `twapId`).
 
 Not rechecked because they need a signed request or the app: revoked-key send failures, the size-0 `positionTpsl` send path and the app's API page navigation. The newly documented `trailingStop` action is not used or described by the desk.
+
+## SDK compatibility - 2026-12-02
+
+The [Python SDK 0.24.1 patch](https://github.com/hyperliquid-dex/hyperliquid-python-sdk/compare/0.24.0...0.24.1) applies perp price precision to HIP-3 asset IDs in its slippage helper. A clean install reproduced the expected precision for main perps, spot and HIP-3 in memory. The desk's generated rounding cases ran 6,507 conversions through the installed SDK's wire serializer. No wallet or signed request was used.
+
+The order, TWAP and WebSocket TypeScript examples passed strict NodeNext type checking with @nktkas/hyperliquid 0.33.3, viem 2.58.8 and decimal.js 10.6.0. The pinned skills CLI 1.10.0 listed all seventeen desk skills from the repository.

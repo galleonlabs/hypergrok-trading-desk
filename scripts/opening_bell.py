@@ -11,9 +11,11 @@ import argparse
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from decimal import Decimal, DecimalException, InvalidOperation
+from http.client import HTTPException
 
 from cli_contract import (
     MAINNET,
@@ -51,8 +53,14 @@ def post_info(base_url: str, payload: dict, timeout: float = 15.0, user_agent: s
         headers={"Content-Type": "application/json", "User-Agent": user_agent},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        raise
+    except HTTPException as exc:
+        raise OSError("the API returned an incomplete or invalid HTTP response") from exc
 
 
 def read_json(path: str):

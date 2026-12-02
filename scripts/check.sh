@@ -126,6 +126,7 @@ python3 scripts/check_grok_template.py .
 python3 scripts/test_check_grok_template.py
 python3 scripts/test_release_bump.py
 python3 scripts/test_check_public_template.py
+python3 scripts/test_opening_bell.py
 python3 scripts/test_stop_cost.py
 python3 scripts/test_account_read.py
 python3 scripts/test_exchange_write_gate.py
@@ -134,5 +135,5 @@ python3 scripts/test_standing_mandate.py
 # Verify the published arithmetic without loading a wallet or SDK.
 python3 scripts/test_order_rounding.py
 
-# Real command journeys replace tool unit suites; financial, approval and release contracts above remain required.
+# Exercise the read-only client contracts through their command-line entry points.
 python3 scripts/cli_journeys.py

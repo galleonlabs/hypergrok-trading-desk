@@ -142,7 +142,10 @@ class PublicReader:
             # Reject non-standard JSON numeric values even if hidden in unused metadata.
             json_bytes(result)
         except (OSError, ValueError, HTTPException) as exc:
-            status = f" {exc.code}" if isinstance(exc, urllib.error.HTTPError) else ""
+            status = ""
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
+                status = f" {exc.code}"
             record["retrieved_at_utc"] = utc()
             record["error"] = f"{type(exc).__name__}{status}: public /info read failed; no retry attempted"
             raise SourceError(record["error"]) from exc

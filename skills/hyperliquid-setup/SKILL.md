@@ -3,7 +3,7 @@ name: hyperliquid-setup
 description: Prepare the desk computer to work with Hyperliquid - install the SDKs, pick testnet or mainnet, verify connectivity, and (only when the user asks) provision a trade-only API wallet through the secure secret store and verify it is approved. Use during desk setup, when moving between research, testnet and mainnet levels, when a key is rotated, or when any Hyperliquid call fails with an environment problem.
 license: MIT
 metadata:
-  version: "1.0.3"
+  version: "1.0.4"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -34,7 +34,7 @@ Python (used by most snippets on the desk):
 python3 --version                                  # 3.9+ required, 3.11+ preferred
 python3 -m venv ~/.hypergrok/venv
 source ~/.hypergrok/venv/bin/activate
-python3 -m pip install "hyperliquid-python-sdk==0.24.0"
+python3 -m pip install "hyperliquid-python-sdk==0.24.1"
 python3 -c "import hyperliquid, eth_account; print('ok', hyperliquid.__name__)"
 ```
 
@@ -47,7 +47,7 @@ node --version                                      # 22.12+ required by @nktkas
 mkdir -p /workspace/trading-desk/ts && cd /workspace/trading-desk/ts
 [ -f package.json ] || npm init -y >/dev/null
 npm pkg set type=module >/dev/null                  # so .js files can use import and top-level await
-npm i @nktkas/hyperliquid@0.33.3 viem@2.57.11 decimal.js@10.6.0
+npm i @nktkas/hyperliquid@0.33.3 viem@2.58.8 decimal.js@10.6.0
 node -e "import('@nktkas/hyperliquid').then(m=>console.log('ok', Object.keys(m).length))"
 ```
 

@@ -99,9 +99,22 @@ def reach_bps(levels: list[dict], mid: Decimal) -> Decimal:
     return max(abs(decimal(level.get("px"), "book price") - mid) for level in levels) / mid * Decimal(10_000)
 
 
-def covers(levels: list[dict], reach: Decimal, band_bps: int) -> bool:
-    """True when the band is measured, rather than cut off by the level cap."""
-    return len(levels) < LEVEL_CAP or Decimal(band_bps) <= reach
+def bucket_width_bps(n_sig_figs: int | None, mid: Decimal) -> Decimal:
+    """Worst-case single-bucket width in bps for a Hyperliquid `l2Book` `nSigFigs` page."""
+    if n_sig_figs is None:
+        return Decimal(0)
+    step = Decimal(1).scaleb(mid.adjusted() - n_sig_figs + 1)
+    return step / mid * Decimal(10_000)
+
+
+def covers(
+    levels: list[dict],
+    reach: Decimal,
+    band_bps: int,
+    bucket_bps: Decimal = Decimal(0),
+) -> bool:
+    """True when the band is measured rather than cut off by the level cap or coarser than one bucket."""
+    return bucket_bps <= Decimal(band_bps) and (len(levels) < LEVEL_CAP or Decimal(band_bps) <= reach)
 
 
 def resolution_label(n_sig_figs: int | None) -> str:
@@ -138,6 +151,7 @@ def page_view(n_sig_figs: int | None, payload: dict, coin: str, mid: Decimal) ->
         "levels": levels,
         "reach": (reach_bps(levels[0], mid), reach_bps(levels[1], mid)),
         "returned": (len(levels[0]), len(levels[1])),
+        "bucket_bps": bucket_width_bps(n_sig_figs, mid),
     }
 
 
@@ -158,9 +172,9 @@ def page_views(pages: list[tuple[int | None, dict]], coin: str, mid: Decimal) ->
 
 
 def measures(views: list[dict], band_bps: int) -> bool:
-    """True when some page already reaches this band on both sides."""
+    """True when some page already reaches this band on both sides with buckets no wider than the band."""
     return all(
-        any(covers(view["levels"][side], view["reach"][side], band_bps) for view in views)
+        any(covers(view["levels"][side], view["reach"][side], band_bps, view["bucket_bps"]) for view in views)
         for side in (0, 1)
     )
 
@@ -267,16 +281,50 @@ def build_snapshot(meta_and_contexts, pages: list[tuple[int | None, dict]], coin
     for band in BANDS_BPS:
         row = {}
         for side, name in ((0, "bid"), (1, "ask")):
-            # The finest page that reaches this band measures it. When none does,
-            # the page that reaches furthest gives the largest honest floor.
-            view = next(
-                (v for v in views if covers(v["levels"][side], v["reach"][side], band)),
-                max(views, key=lambda v: v["reach"][side]),
+            # Hyperliquid floors coarse bids and ceils coarse asks away from mid, so
+            # `depth_within` on every page is a lower bound on true depth in `band`.
+            # Never report a coarse boundary-truncated total smaller than a finer page's
+            # already-observed floor, or mark complete when a single bucket exceeds `band`.
+            measured_idx = next(
+                (
+                    idx
+                    for idx, v in enumerate(views)
+                    if covers(v["levels"][side], v["reach"][side], band, v["bucket_bps"])
+                ),
+                None,
             )
-            size = depth_within(view["levels"][side], book_mid, band)
+            if measured_idx is not None:
+                measured = views[measured_idx]
+                measured_size = depth_within(measured["levels"][side], book_mid, band)
+                finer_views = views[:measured_idx]
+                best_finer = (
+                    max(
+                        finer_views,
+                        key=lambda v: (depth_within(v["levels"][side], book_mid, band), v["reach"][side]),
+                    )
+                    if finer_views
+                    else None
+                )
+                finer_floor = (
+                    depth_within(best_finer["levels"][side], book_mid, band)
+                    if best_finer is not None
+                    else Decimal(-1)
+                )
+                if best_finer is not None and finer_floor > measured_size:
+                    view, size, complete = best_finer, finer_floor, False
+                else:
+                    view, size, complete = measured, measured_size, True
+            else:
+                best_floor = max(
+                    views,
+                    key=lambda v: (depth_within(v["levels"][side], book_mid, band), v["reach"][side]),
+                )
+                view = best_floor
+                size = depth_within(best_floor["levels"][side], book_mid, band)
+                complete = False
             row[f"{name}_base"] = str(size)
             row[f"{name}_usd"] = str(size * book_mid)
-            row[f"{name}_complete"] = covers(view["levels"][side], view["reach"][side], band)
+            row[f"{name}_complete"] = complete
             row[f"{name}_source"] = view["resolution"]
         depth[str(band)] = row
 
@@ -434,10 +482,13 @@ def render(snapshot: dict) -> str:
         lines.append("  A coarser page buckets prices, so its band edges move by up to one bucket.")
     if any(not row[side] for row in book["depth"].values() for side in ("bid_complete", "ask_complete")):
         reach = {side: max(Decimal(page["reach_bps"][side]) for page in pages) for side in ("bid", "ask")}
-        lines.append(
-            f"  No page read reaches past {reach['bid']:,.1f} bps bid or {reach['ask']:,.1f} bps ask."
-        )
-        lines.append("  Wider bands are floors, not totals: depth beyond that point is not in this response.")
+        if reach["bid"] < max(BANDS_BPS) or reach["ask"] < max(BANDS_BPS):
+            lines.append(
+                f"  No page read reaches past {reach['bid']:,.1f} bps bid or {reach['ask']:,.1f} bps ask."
+            )
+            lines.append("  Wider bands are floors, not totals: depth beyond that point is not in this response.")
+        else:
+            lines.append("  Bands marked >= are floors from a finer page where coarser bucketing crosses the band edge.")
     lines.extend(["", snapshot["safety"], "Facts only. This snapshot is not a trading signal."])
     return "\n".join(lines)
 

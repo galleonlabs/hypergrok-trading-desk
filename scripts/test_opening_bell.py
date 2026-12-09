@@ -257,6 +257,64 @@ class OpeningBellTest(unittest.TestCase):
         self.assertFalse(book["depth"]["25"]["bid_complete"])
         self.assertIn(">= $", opening_bell.render(opening_bell.build_snapshot(META, pages, "ETH", "fixture")))
 
+    def test_coarse_bucket_wider_than_narrow_band_does_not_collapse_depth_to_zero(self):
+        # At BTC = 110,070.00 (6 sig figs at $1 ticks), 20 full-precision levels reach 1.82 bps (< 5 bps),
+        # while 4-sig-fig ($100 = 9.09 bps) buckets floor 110069..110000 out to 110000 (6.36 bps > 5 bps).
+        # 5 bps must preserve the full-precision >= $2.20M floor instead of reporting $0.00 (complete=True).
+        btc_meta = [
+            {"universe": [{"name": "BTC", "szDecimals": 5, "maxLeverage": 40}]},
+            [{"markPx": "110070", "oraclePx": "110070", "prevDayPx": "109000", "funding": "0", "openInterest": "10", "dayNtlVlm": "1000000"}],
+        ]
+        full_bids = [{"px": str(110069 - i), "sz": "1", "n": 1} for i in range(opening_bell.LEVEL_CAP)]
+        full_asks = [{"px": str(110071 + i), "sz": "1", "n": 1} for i in range(opening_bell.LEVEL_CAP)]
+        coarse_4sf_bids = [{"px": str(110000 - 100 * i), "sz": "70", "n": 70} for i in range(opening_bell.LEVEL_CAP)]
+        coarse_4sf_asks = [{"px": str(110100 + 100 * i), "sz": "30", "n": 30} for i in range(opening_bell.LEVEL_CAP)]
+        pages = [
+            (None, {"coin": "BTC", "time": 1704067200000, "levels": [full_bids, full_asks]}),
+            (4, {"coin": "BTC", "time": 1704067200000, "levels": [coarse_4sf_bids, coarse_4sf_asks]}),
+        ]
+        snapshot = opening_bell.build_snapshot(btc_meta, pages, "BTC", "fixture")
+        d5 = snapshot["book"]["depth"]["5"]
+        self.assertFalse(d5["bid_complete"])
+        self.assertEqual(Decimal(d5["bid_base"]), Decimal("20"))
+        self.assertEqual(d5["bid_source"], opening_bell.FULL_PRECISION)
+        # 10 bps and 25 bps are wider than one 9.09-bps bucket and are measured on 4 sig figs.
+        self.assertTrue(snapshot["book"]["depth"]["10"]["bid_complete"])
+        self.assertEqual(Decimal(snapshot["book"]["depth"]["10"]["bid_base"]), Decimal("70"))
+        rendered = opening_bell.render(snapshot)
+        self.assertIn(">= $2.20M", rendered)
+        self.assertNotIn("No page read reaches past", rendered)
+
+    def test_coarser_boundary_bucket_never_undercounts_finer_observed_floor(self):
+        # 4 sig figs at SOL = 91.08 ($0.01 buckets) reaches 21.96 bps (< 25 bps) with 6,900 SOL observed inside 25 bps;
+        # 3 sig figs ($0.10 buckets) floors 90.89..90.80 out to 90.8 (30.74 bps > 25 bps), leaving only 1,800 SOL <= 25 bps.
+        sol_meta = [
+            {"universe": [{"name": "SOL", "szDecimals": 2, "maxLeverage": 20}]},
+            [{"markPx": "91.08", "oraclePx": "91.08", "prevDayPx": "90.00", "funding": "0", "openInterest": "1000", "dayNtlVlm": "5000000"}],
+        ]
+        full_bids = [{"px": f"{Decimal('91.075') - Decimal('0.005') * i:.3f}", "sz": "10", "n": 1} for i in range(opening_bell.LEVEL_CAP)]
+        full_asks = [{"px": f"{Decimal('91.085') + Decimal('0.005') * i:.3f}", "sz": "10", "n": 1} for i in range(opening_bell.LEVEL_CAP)]
+        bids_4sf = [
+            {"px": f"{Decimal('91.07') - Decimal('0.01') * i:.2f}", "sz": ("5000" if i == 18 else "100"), "n": 5}
+            for i in range(opening_bell.LEVEL_CAP)
+        ]
+        asks_4sf = [{"px": f"{Decimal('91.09') + Decimal('0.01') * i:.2f}", "sz": "100", "n": 5} for i in range(opening_bell.LEVEL_CAP)]
+        bids_3sf = [
+            {"px": f"{Decimal('91.0') - Decimal('0.1') * i:.1f}", "sz": ("6000" if i == 2 else "900"), "n": 20}
+            for i in range(opening_bell.LEVEL_CAP)
+        ]
+        asks_3sf = [{"px": f"{Decimal('91.1') + Decimal('0.1') * i:.1f}", "sz": "900", "n": 20} for i in range(opening_bell.LEVEL_CAP)]
+        pages = [
+            (None, {"coin": "SOL", "time": 1704067200000, "levels": [full_bids, full_asks]}),
+            (4, {"coin": "SOL", "time": 1704067200000, "levels": [bids_4sf, asks_4sf]}),
+            (3, {"coin": "SOL", "time": 1704067200000, "levels": [bids_3sf, asks_3sf]}),
+        ]
+        snapshot = opening_bell.build_snapshot(sol_meta, pages, "SOL", "fixture")
+        d25 = snapshot["book"]["depth"]["25"]
+        self.assertFalse(d25["bid_complete"])
+        self.assertEqual(Decimal(d25["bid_base"]), Decimal("6900"))
+        self.assertEqual(d25["bid_source"], "4 sig figs")
+
     def test_unknown_coin_is_named_before_the_book_is_paged(self):
         with self.assertRaisesRegex(ValueError, "not in the default perp universe"):
             opening_bell.perp_context(META, "NOTACOIN")

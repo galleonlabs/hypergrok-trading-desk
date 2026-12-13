@@ -90,6 +90,8 @@ These always need approval by ticket id, or stay in the Hyperliquid app with you
 - approving an API wallet or agent key, or a builder fee;
 - any action for an account other than the one named, or on a network other than the one named;
 - margin-mode changes and isolated-margin top-ups beyond what the ticket itself needs, dead-man's switch, and TWAP orders;
+- trailing stops, scale orders, HIP-4 outcome orders and outcome split, merge or negate actions, orders with a priority fee or a builder fee, and rate-limit purchases. These are ticket actions with approval by id. The Claude Code hook asks before each of them except a scale order, which it cannot tell from an ordinary batch, so the Risk Manager's mandate check refuses one;
+- every guided procedure in `hyperliquid-advanced`, such as staking, borrowing and lending, abstraction-mode changes and HIP-3 backstop deposits, which the user performs with their own wallet;
 - writing, widening, extending or renewing the mandate. Only you edit the block. The desk never suggests loosening it, and certainly not after a loss.
 
 ## Suspension, alerts and revocation

@@ -76,6 +76,53 @@ class ExchangeWriteGateTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertAsks(bash(command))
 
+    def test_newer_sdk_and_role_actions_ask(self):
+        for command in (
+            "python3 -c 'exchange.gossip_priority_bid(0, \"1.2.3.4\", 10**8)'",
+            "python3 -c 'exchange.spot_deploy_register_token(\"TEST\", 2, 8, 10**9, \"Test\")'",
+            "python3 -c 'exchange.perp_deploy_set_oracle(\"xyz\", prices, marks, externals)'",
+            "python3 -c 'exchange.c_validator_register(*args)'",
+            "node -e \"await exchange.trailingStop({ asset: 1, isBuy: false, sz: '0.5', reduceOnly: true })\"",
+            "node -e \"await exchange.gossipPriorityBid({ slotId: 0, ip: '1.2.3.4', maxGas: 1 })\"",
+            "node -e \"await exchange.userOutcome({ splitOutcome: { outcome: 7, amount: '10' } })\"",
+            "node -e \"await exchange.validatorL1Stream({ riskFreeRate: '0.04' })\"",
+            "node -e \"await exchange.authorizeAqav2Role({ token: 0, role: 'treasury' })\"",
+            "node -e \"await exchange.activateOutcomeDeployer({ deactivate: null })\"",
+        ):
+            with self.subTest(command=command):
+                self.assertAsks(bash(command))
+
+    def test_raw_signed_actions_and_action_objects_ask(self):
+        for command in (
+            "python3 - <<'PY'\nsig = sign_l1_action(wallet, action, None, nonce, None, False)\nPY",
+            "python3 - <<'PY'\nres = client._post_action(action, sig, nonce)\nPY",
+            "python3 -c 'sig = sign_usd_transfer_action(wallet, action, True)'",
+            "node -e \"const signature = await signL1Action({ wallet, action, nonce, isTestnet: true })\"",
+            "node -e \"await signUserSignedAction({ wallet, action, types })\"",
+            "node -e \"await transport.request('exchange', { action, signature, nonce })\"",
+            'python3 -c \'action = {"type": "trailingStop", "asset": 1, "isBuy": False, "sz": "0.5"}\'',
+            "node -e \"const action = { type: 'userOutcome', splitOutcome: { outcome: 7, amount: '10' } }\"",
+            'python3 -c \'a = {"type": "twapOrder", "twap": t}\'',
+            'node -e "x = {type: \\"twapOrder\\", twap: t}"',
+            'python3 -c "a = {\\"type\\": \\"trailingStop\\", \\"asset\\": 1}"',
+            'python3 -c \'a = {"type": "hip3LiquidatorTransfer", "dex": "xyz", "ntl": n, "isDeposit": True}\'',
+            """websocat wss://api.hyperliquid.xyz/ws <<'EOF'\n{"method":"post","id":1,"request":{"type":"action","payload":signed}}\nEOF""",
+        ):
+            with self.subTest(command=command):
+                self.assertAsks(bash(command))
+        for command in (
+            'curl -s https://api.hyperliquid.xyz/info -d \'{"type":"orderStatus","user":"0x0","oid":1}\'',
+            'curl -s https://api.hyperliquid.xyz/info -d \'{"type":"outcomeMeta"}\'',
+            'curl -s https://api.hyperliquid.xyz/info -d \'{"type":"spotDeployState","user":"0x0"}\'',
+            """websocat wss://api.hyperliquid.xyz/ws <<'EOF'\n{"method":"subscribe","subscription":{"type":"l2","c":"BTC"}}\nEOF""",
+            """websocat wss://api.hyperliquid.xyz/ws <<'EOF'\n{"method":"post","id":1,"request":{"type":"info","payload":{"type":"l2Book","coin":"ETH"}}}\nEOF""",
+            "python3 -c 'print({\"type\": \"cross\", \"value\": 3})'",
+            "python3 -c 'info.post(\"/info\", {\"type\": \"allMids\"})'",
+            "grep -rn 'trailingStop' skills/",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(gate.decide(bash(command)))
+
     def test_protective_and_reduce_only_sends_still_ask(self):
         # The gate tightens and never loosens: no class of send is auto-approved.
         self.assertAsks(bash('python3 -c \'exchange.order("ETH", False, 0.5, 2900, {"trigger": {"triggerPx": 2900, "isMarket": True, "tpsl": "sl"}}, reduce_only=True)\''))
@@ -374,6 +421,33 @@ class StandingMandateGateTest(unittest.TestCase):
         self.assertIn("cannot be checked", self.reason(self.run_send(raw)))
         dynamic = prefix + "getattr(exchange, \"order\")(c, True, 1, 2, t)\n"
         self.assertIn("cannot be checked", self.reason(self.run_send(dynamic)))
+
+    def test_new_action_types_and_order_options_stay_outside_a_mandate(self):
+        self.valid_testnet()
+        prefix = "exchange = Exchange(wallet, constants.TESTNET_API_URL, account_address=\"%s\")\n" % ACCOUNT
+        for call in ("exchange.trailingStop({ asset: 1, isBuy: false, sz: '0.5', reduceOnly: true })",
+                     "exchange.twapOrder({ twap })", "exchange.userOutcome({ mergeOutcome: { outcome: 7, amount: null } })",
+                     "exchange.topUpIsolatedOnlyMargin({ asset: 1, leverage: '3' })",
+                     "exchange.reserveRequestWeight({ weight: 100 })", "exchange.gossip_priority_bid(0, ip, 1)"):
+            with self.subTest(call=call):
+                self.assertIn("outside any standing mandate", self.reason(self.run_send(prefix + call + "\n")))
+        for body in ("action = {\"type\": \"trailingStop\", \"asset\": 1}\n",
+                     "sig = sign_l1_action(exchange.wallet, action, None, nonce, None, False)\n",
+                     "res = exchange._post_action(action, sig, nonce)\n"):
+            with self.subTest(body=body):
+                self.assertIn("cannot be checked", self.reason(self.run_send(prefix + body)))
+        for call in ("exchange.bulk_orders(orders, grouping={\"p\": 5000})",
+                     "await exchange.order({ orders, grouping: { p: 5000 } })",
+                     "exchange.order(\"ETH\", True, 0.1, 3000, t, cloid=cloid, builder=fee)",
+                     "await exchange.order({ orders, grouping: 'na', builder: { b: who, f: 10 } })",
+                     "await exchange.order({ orders: [{ a: 100_000_000 + 700480, b: true, p: '0.34', s: '10' }] })",
+                     "exchange.order(\"#700480\", True, 10, 0.34, t)"):
+            with self.subTest(call=call):
+                self.assertIn("priority-fee grouping, a builder fee or an outcome asset", self.reason(self.run_send(prefix + call + "\n")))
+        for call in ("exchange.bulk_orders(orders, grouping=\"normalTpsl\")",
+                     "exchange.order(\"ETH\", True, 0.1, 3000, t, cloid=cloid, builder=None)"):
+            with self.subTest(call=call):
+                self.assertIsNone(self.run_send(prefix + call + "\n"))
 
     def test_ticket_record_binds_the_current_mandate(self):
         self.valid_testnet()

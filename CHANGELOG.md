@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0 - 2026-12-13
+
++ Cover every documented Hyperliquid action, info request and WebSocket subscription. Trailing stops, TWAPs, scale orders, HIP-4 outcome trading (orders plus split, merge and negate), priority-fee orders, builder-fee orders and rate-limit purchases for the desk's own account are ticket actions with Risk PASS, approval by id, one send and reconciliation. Withdrawals, sends, transfers between balances, sub-accounts, vaults, staking, lending, HIP-3 backstops, account modes, key and builder approvals, referral and profile changes are guided procedures: the desk prepares and explains them, and you perform them in the app or with your own main wallet. A standing mandate covers none of the new ticket actions.
++ Add raw-action examples where an SDK has no method: Python 0.24.1 lacks TWAP, trailing stop, outcome, `agentSendAsset`, `cDeposit2`, `reserveRequestWeight`, `topUpIsolatedOnlyMargin` and `hip3LiquidatorTransfer`; @nktkas/hyperliquid 0.33.3 lacks trailing stop and `cDeposit2`.
++ Document the newer reads and feeds: outcome markets and limits, perp annotations and categories, perp dex status and limits, builder approvals, borrow and lend state, the priority auction, and the `l2`, `pac`, `sac` and `fastAssetCtxs` subscriptions with their decompression.
++ Correct the key wording: the API wallet cannot withdraw or send funds to another wallet, but it can sign some moves inside your own account and spend HYPE or USDC on fees, which the desk leaves to you. "Trade-only" is gone from the README, FAQ, architecture, security and setup text.
++ The Claude Code exchange write gate now asks before trailing stops, outcome actions, raw signing helpers, raw `/exchange` posts, raw action objects and the newer SDK role and deployer methods, and under a standing mandate refuses any order with a priority fee, a builder fee or an outcome asset (35 gate tests).
++ Skills: `hyperliquid-advanced` 1.2.0, `hyperliquid-api-reference` 1.1.0, `hyperliquid-market-data` 1.4.0, `hyperliquid-websocket` 1.1.0, `hyperliquid-orders` 1.2.2, `hyperliquid-positions` 1.2.2, `hyperliquid-account` 1.0.4, `hyperliquid-setup` 1.0.6, `desk-execution-protocol` 1.3.0, `desk-operating-model` 1.3.0, `desk-incident-response` 1.2.2, `hypergrok-bootstrap` 1.0.20. See [Full API coverage - 2026-12-13](docs/PROVENANCE.md#full-api-coverage---2026-12-13).
++ The trading-controls panel now reads "an API wallet in your secret store; it cannot withdraw", and the README keeps only the details the panel leaves out.
+
 ## 1.10.3 - 2026-12-13
 
 + Update the optional TypeScript install to viem 2.58.13 after the order, TWAP and WebSocket examples passed strict NodeNext type checking against it. The Python SDK 0.24.1, @nktkas/hyperliquid 0.33.3 and decimal.js 10.6.0 pins are still the latest releases. `hyperliquid-setup` 1.0.5, `hypergrok-bootstrap` 1.0.19.

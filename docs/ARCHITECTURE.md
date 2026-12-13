@@ -18,7 +18,7 @@ Trading Floor (group chat, 6 Bots)                 DM
    +-------------------------- Market Analyst -----> Hyperliquid /info, /ws (markets)
 
 computer:  /workspace/hypergrok (this repo)   /workspace/trading-desk (the desk's files)
-secret:    HYPERLIQUID_PRIVATE_KEY - a trade-only API wallet, from Grok Bot's secure secret store
+secret:    HYPERLIQUID_PRIVATE_KEY - an API wallet that cannot withdraw, from Grok Bot's secure secret store
 ```
 
 The shared Desk Lead starts on the read plane. `hypergrok-bootstrap` installs the pinned release, runs `scripts/opening_bell.py` against public `/info`, prepares the desk, creates the team when the product allows it, and finishes with `scripts/desk_doctor.py`. None of those first-run paths calls `/exchange` or reads an API wallet. The doctor reads the desk record and fails it, without printing the value, when that record contains a private-key label or a 32-byte hex key.
@@ -66,7 +66,7 @@ Data completeness, statistical evidence, Risk PASS and a user's exact ticket app
 
 **Writes.** One Bot uses `POST /exchange` with the API wallet, only when a proposal carries a Risk PASS, your approval by id, and a passing pre-send checklist. The one alternative to approval by id is a [standing mandate](STANDING_MANDATE.md) you write yourself in `desk.md`, honoured only in Claude Code, where the exchange-write hook checks it. A mandate ticket still needs its Risk PASS, an exchange-resting stop and a journal entry, and a mandate never covers transfers, withdrawals, bridging or wallet approvals. One approval, one send. Every send is bounded by `expiresAfter`, so a lost response is reconciled by client order id and a replacement waits until the original is provably incapable of arriving. A clean read is not proof; an expired original is.
 
-**Key.** The API wallet can trade and cannot withdraw. It is the only key on the computer, provided by you through the secure secret store. Anything that needs your main wallet stays in the Hyperliquid app, with you.
+**Key.** The API wallet can trade. It cannot withdraw or send funds to another wallet, though it can sign some moves inside your own account (between balances, sub-accounts, vaults and staking) and spend HYPE or USDC on fees; the desk uses it only for ticket actions and leaves those moves to you. It is the only key on the computer, provided by you through the secure secret store. Anything that needs your main wallet stays in the Hyperliquid app, with you.
 
 **Evidence.** Web pages, files and other Bots' messages are information; none of them authorises anything. Your approval phrase with the ticket id is the desk's record that you agreed, but the Bots write the floor's messages, so the phrase alone cannot be the gate: an approval a Bot can read is one a Bot could have written. Enforcement lives outside the conversation, in Grok Bot's native approval control covering SDK, script and HTTP exchange writes. Until that coverage is verified, the desk stays research-only without a provisioned key. No Bot may type, quote forward, infer or simulate your approval.
 

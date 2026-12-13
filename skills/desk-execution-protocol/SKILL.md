@@ -1,16 +1,16 @@
 ---
 name: desk-execution-protocol
-description: The Execution Trader's procedure for turning an approved ticket into one Hyperliquid action and reconciling it - the pre-send checklist, order construction rules, single-send discipline, unknown-result handling and the execution report. Use before and after every send, cancel, modify, leverage change or close.
+description: The Execution Trader's procedure for turning an approved ticket into one Hyperliquid action and reconciling it - the pre-send checklist, order construction rules, single-send discipline, unknown-result handling, the execution report, the other ticket actions (TWAP, trailing stop, scale, outcome split and merge, margin top-ups, priority and builder fees) and the guided procedures the user performs. Use before and after every send, cancel, modify, leverage change or close.
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.3.0"
   author: Galleon Labs
   category: desk
 ---
 
 # Execution protocol
 
-This is the only skill on the desk that ends with a request to Hyperliquid's `/exchange` endpoint, and only the Execution Trader uses it. The API mechanics live in `hyperliquid-orders` and `hyperliquid-positions`; this skill is the discipline around them.
+This is the only skill on the desk that ends with a request to Hyperliquid's `/exchange` endpoint, and only the Execution Trader uses it. The API mechanics live in `hyperliquid-orders`, `hyperliquid-positions` and `hyperliquid-advanced`; this skill is the discipline around them.
 
 ## Inputs
 
@@ -27,7 +27,7 @@ Run every item and write the result under `## execution` before sending. Any fai
 3. **Account and wallet.** `HYPERLIQUID_ACCOUNT_ADDRESS` equals the ticket's account. Query `userRole` for the public API wallet address on this network: require `role: agent` and `data.user` equal to the ticket's account. Check its current approval and expiry with `extraAgents` for that account. An unsigned account read succeeding proves neither signing authority nor wallet scope. If the desk has never sent from this wallet on this network, rehearse through an approved testnet ticket first, not on mainnet; under a valid standing mandate the user has waived that, so recommend it without blocking.
 4. **Price still valid.** Fresh mid from `allMids` is within the ticket's slippage tolerance of the ticket price. For a stop or take-profit ticket, the trigger price is on the correct side of the current mark.
 5. **Formatting.** Asset index from live `meta`; price rounded to at most 5 significant figures and at most `6 - szDecimals` decimals for perps (`8 - szDecimals` for spot); size rounded **down** to `szDecimals`; notional at least 10 USD; leverage on the account for that market already equals the ticket's leverage (set it first with a separate approved action if not).
-6. **cloid, nonce and expiry.** Generate a fresh 16-byte client order id (`0x` + 32 hex chars), write it to the proposal file, and put it on the order. One cloid per order, never reused. Record the actual nonce chosen when constructing the signed request, its public API wallet signer and network before dispatch; a nearby send timestamp is not a substitute for the signed nonce. Set `expiresAfter` on the send, no later than the ticket's expiry and normally a minute out (`hyperliquid-advanced`), and write that deadline beside the cloid and nonce. The cloid identifies the order; the deadline closes its future acceptance window. Expiry does not cancel an order accepted earlier, so recovery still requires reconciliation.
+6. **cloid, nonce and expiry.** Generate a fresh 16-byte client order id (`0x` + 32 hex chars), write it to the proposal file, and put it on the order. One cloid per order, never reused. Actions without a cloid (trailing stop, TWAP, outcome split or merge, margin and leverage changes) are reconciled by nonce, response id and the account reads named for them. Record the actual nonce chosen when constructing the signed request, its public API wallet signer and network before dispatch; a nearby send timestamp is not a substitute for the signed nonce. Set `expiresAfter` on the send, no later than the ticket's expiry and normally a minute out (`hyperliquid-advanced`), and write that deadline beside the cloid and nonce. The cloid identifies the order; the deadline closes its future acceptance window. Expiry does not cancel an order accepted earlier, so recovery still requires reconciliation.
 7. **One action.** Entry plus its stop and take-profit go in one `order` action with `grouping: normalTpsl` (children sized to the entry, placed when it fills). Protection for an existing position is a standalone reduce-only trigger. Anything else in the ticket that is a different action type (leverage change, cancel) is a separate, separately approved step.
 8. **Capacity and recovery.** Before any action that adds risk or removes protection, no unreconciled send may remain, regardless of its age; complete any restart/feed-gap recovery in `hyperliquid-websocket`. Immediately before new risk, have Risk re-read account state, open orders and capacity and recheck the daily stop, limits and all reservations from `desk-risk-limits`. Reserve the approved revision once. Incomplete historical recovery may still permit a reduce-only protective stop or exit when Risk verifies the current position and orders and the ticket can only reduce risk; all other approval, native-gate and single-send checks still apply, and unresolved reservations remain held. A failed applicable gate blocks the send; changed economic fields need a new PASS and approval.
 
@@ -62,15 +62,22 @@ Write the reconciled facts under `## reconciliation`, post the execution report 
 
 Update the risk reservation with those same facts. A resting remainder or unknown send retains its allocation; a cancellation response alone does not free it. Filled exposure moves into the position calculation, and only reconciled unused capacity is released. Record the change so a restarted desk can reconstruct it from proposals and the exchange.
 
-## Cancels, modifies, leverage, closes
+## Cancels, modifies, leverage, closes and other ticket actions
 
-Each is its own ticket (suffix `-B`, `-C`...) with its own PASS and approval by id, unless the user has written a standing approval into `desk.md` for that exact class of action on that network, or the action is inside a valid standing mandate. A mandate covers cancels, modifies, closes and setting a market's leverage to what the ticket needs; it never covers a margin-mode change the ticket does not need, a dead-man's switch or a TWAP.
+Each is its own ticket (suffix `-B`, `-C`...) with its own PASS and approval by id, unless the user has written a standing approval into `desk.md` for that exact class of action on that network, or the action is inside a valid standing mandate. A mandate covers cancels, modifies, closes and setting a market's leverage to what the ticket needs; it never covers a margin-mode change the ticket does not need, an isolated-margin top-up, a dead-man's switch, a TWAP, a trailing stop, a scale order, an outcome order or split, merge or negate, a priority-fee or builder-fee order, or a rate-limit purchase.
 
 - **Cancel:** by cloid where you have it, else by oid from `openOrders`. Confirm removal from `openOrders`.
 - **Modify:** Hyperliquid's `modify`/`batchModify` cancels a resting limit order and places the replacement in one action (new oid, fresh cloid); the replacement must itself rest (`Alo`, or a non-executable `Gtc`). Stops and take-profits cannot be modified: place the new trigger order, confirm it is resting, then cancel the old one, so the position is never unprotected.
 - **Leverage or margin mode:** `updateLeverage` before the entry, on a flat market or with the user aware of the effect on an existing position. Confirm from `clearinghouseState`.
 - **Close:** reduce-only IOC at a slippage-bounded price for the position size read live seconds before the send. Then read `clearinghouseState` again: if the position is gone, cancel the orphaned protective orders; if it only shrank (a partial fill on the close), the remainder is still open and still needs its stop, so resize protection before cancelling anything. Report which case it was.
 - **Dead-man's switch:** `scheduleCancel` only when the user asks for it, with the time written in the report; remember it cancels all of the account's open orders when it fires.
+- **TWAP, trailing stop, scale:** the ticket states every field the action carries (`hyperliquid-advanced`). Risk sizes a TWAP at 3% slippage per slice and a trailing stop as an unbounded market fill. A trailing stop is never the position's protective stop. A scale ticket lists every leg; reconcile each leg's cloid.
+- **Outcome orders, split, merge, negate:** the ticket names the outcome, side, question, settlement rule and expiry; Risk counts the full premium as the loss. Reconcile `+<encoding>` balances in `spotClearinghouseState` and `#<encoding>` fills.
+- **Priority fee, builder fee, rate-limit purchase:** the ticket states the rate or weight and its cost. A builder fee needs the user's own `approveBuilderFee` first; check `maxBuilderFee`.
+
+## Guided procedures
+
+Withdrawals, sends, transfers between balances, sub-accounts, vaults, HIP-3 backstops and staking, borrowing and lending, abstraction-mode changes, agent and builder approvals, and role actions are performed by the user, never sent by the desk, even where the API wallet could sign them. The Execution Trader or Desk Lead writes the `PROCEDURE` block from `hyperliquid-advanced` into the proposal file, the user acts in the Hyperliquid app or with their own wallet, and the desk then reads the account to confirm the result and records it. A procedure needs no Risk PASS, but Risk re-reads capacity afterwards because balances moved.
 
 ## Rehearsal rule
 
@@ -80,7 +87,7 @@ Any action type the desk has not performed before (first TP/SL bracket, first mo
 
 - Never send without a PASS and either approval by id for this exact ticket or a passing mandate check.
 - Never send from a main-wallet key or with a key pasted in chat.
-- Never withdraw, deposit, bridge, transfer, send tokens, approve builder fees or touch vaults and sub-accounts.
+- Never sign a guided procedure: no withdrawal, deposit, bridge, transfer, token send, vault, staking or lending move, abstraction change, or agent or builder approval, whatever key could sign it.
 - Never resend on an unknown result while the original could still arrive; only an expired original and a fresh approval by id permit a replacement. Never cancel-all as a reflex.
 - Never let a routine, a watch or a schedule send outside a valid standing mandate. They alert and draft; only the Execution Trader sends, and only on an approved ticket or a mandate ticket in a runtime that supports mandates.
 - Never treat a clean `orderStatus` read as proof that an unknown result did not execute; only an expired original proves that.

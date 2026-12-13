@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-market-data
-description: Read live Hyperliquid market data from the desk computer with curl or the Python SDK - mid, mark and oracle prices, order book depth, funding (current, predicted, historical), open interest, volume, candles, perp and spot metadata, margin tiers, and how to save datasets for the strategy lab. Read-only, no key. Use for any market brief, depth read, funding question or data pull.
+description: Read live Hyperliquid market data from the desk computer with curl or the Python SDK - mid, mark and oracle prices, order book depth, funding (current, predicted, historical), open interest, volume, candles, perp and spot metadata, margin tiers, HIP-4 outcome markets, market categories, HIP-3 dex limits, lending reserves, and how to save datasets for the strategy lab. Read-only, no key. Use for any market brief, depth read, funding question or data pull.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
   author: Galleon Labs
   category: hyperliquid
   network-default: mainnet-for-reads
@@ -161,6 +161,29 @@ Spot pairs are named `PURR/USDC` or `@<index>` on the API (the app shows `HYPE/U
 ## HIP-3 builder perps
 
 Other perp dexs exist beside the main one: `hl '{"type":"perpDexs"}'` lists them (the first entry is `null`, the main dex); coins are named `dex:COIN`, and `meta`, `metaAndAssetCtxs`, `allMids`, `clearinghouseState` accept `"dex": "<name>"`. An unknown dex name returns HTTP 500. The desk uses the default dex unless the user says otherwise.
+
+Per-dex state: `{"type":"perpDexStatus","dex":"xyz"}` gives `totalNetDeposit` (`""` is the main dex); `{"type":"perpDexLimits","dex":"xyz"}` gives the open-interest caps and `coinToOiCap` per market; `perpsAtOpenInterestCap` lists markets at their cap, where orders that add open interest are rejected.
+
+## Categories and descriptions
+
+`{"type":"perpCategories"}` returns `[coin, category]` pairs (`crypto`, `stocks`, `commodities`, `indices` and so on); `perpConciseAnnotations` adds keywords; `{"type":"perpAnnotation","coin":"xyz:TSLA"}` returns the deployer's description and display name, or `null` (BTC was `null` on 2026-12-13). Use them to find markets; they say nothing about the oracle's quality or a market's liquidity.
+
+## HIP-4 outcome markets
+
+```bash
+hl '{"type":"outcomeMeta"}' | jq '.outcomes[] | select(.name=="Recurring") | {outcome, description, sides: [.sideSpecs[].name], quoteToken}'
+hl '{"type":"outcomeMeta"}' | jq '.questions[] | {question, description, namedOutcomes, fallbackOutcome}'
+hl '{"type":"l2Book","coin":"#700480"}' | jq '{time, bid: .levels[0][0], ask: .levels[1][0]}'
+hl '{"type":"settledOutcome","outcome":95}'
+```
+
+The coin for outcome `o`, side `s` is `#<10 x o + s>`; its order asset id is `100000000` plus that number. `allMids`, `l2Book`, `recentTrades` and the `fastAssetCtxs` and `sac` streams carry `#` coins. Recurring markets carry their rule in `description`: `class:priceBinary|underlying:BTC|expiry:20261214-0600|targetPrice:48421|period:1d` settles Yes when the interpolated mark price at expiry is at least the target ([contract specifications](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/contract-specifications)). A `priceBucket` question has three named outcomes for below, between and above its two thresholds. Template markets name their template (`outcomeTemplates` has the wording and settlement source). `settledOutcome` returns the spec, `settleFraction` and `details`; `outcomeMetaUpdates` streams creations and settlements.
+
+Prices are quote tokens per share, between 0 and 1. A side's mid of 0.34 is a market price, not a probability the desk endorses; because the books are merged, the two sides' mids sum to 1. On 2026-12-13 mainnet listed 297 outcomes and 20 questions; observed outcome prices had at most 5 decimals and sizes were whole numbers. The docs give no outcome tick or minimum-size rule, so read the book and treat a precision rejection as a REJECT, not a reason to guess again.
+
+## Other public reads
+
+`{"type":"allBorrowLendReserveStates"}` (or `borrowLendReserveState` with a `token` index) gives each lending reserve's borrow and supply rates, utilisation, LTV and totals; `tokenDetails` (with a `tokenId`) gives a token's supply and deploy details; `gossipPriorityAuctionStatus`, `perpDeployAuctionStatus` and `spotPairDeployAuctionStatus` report the priority and deploy auctions. The API reference lists every request type.
 
 ## Brief format
 

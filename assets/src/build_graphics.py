@@ -534,7 +534,7 @@ def flow(fonts, mobile):
 # The trading controls, in README order. Labels are short enough for one mono column.
 CONTROLS = [
     ("APPROVAL", "By default you approve each ticket by id, after seeing the order"),
-    ("ONE KEY", "A trade-only API wallet in your secret store. It cannot withdraw"),
+    ("ONE KEY", "An API wallet in your secret store. It cannot withdraw"),
     ("ONE WRITER", "Six roles read. One sends, once per approval, and reconciles"),
     ("SIZING", "Sized on a stressed stop: slippage and fees on both legs"),
     ("CEILINGS", "Your limits can tighten the desk's caps, never loosen them"),

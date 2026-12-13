@@ -17,12 +17,12 @@
 
 <p align="center">Works in <a href="#start">Grok Bot</a> · <a href="docs/hyperliquid-claude-code.md">Claude Code</a> · <a href="docs/hyperliquid-cursor.md">Cursor</a> · <a href="docs/hyperliquid-codex.md">Codex</a> · <a href="docs/hyperliquid-gemini-cli.md">Gemini CLI</a> · <a href="docs/hyperliquid-grok-build.md">Grok Build</a></p>
 
-HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take each trade from your idea through evidence, risk sign-off, your approval, one send and review. It starts on public market data with no keys. Trading needs your own trade-only API wallet, and by default every order waits for a ticket you approve.
+HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take each trade from your idea through evidence, risk sign-off, your approval, one send and review. It starts on public market data with no keys. Trading needs your own Hyperliquid API wallet, which cannot withdraw, and by default every order waits for a ticket you approve.
 
 ## Try it now, no keys
 
 ```bash
-git clone --depth 1 --branch v1.10.3 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
@@ -43,7 +43,7 @@ Recorded on 13 December 2026 at 17:59 UTC. Run it yourself for current figures.
 
 **Grok Bot.** Paste this into your Bot to start from the reviewed release:
 
-> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.3/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.3/SETUP.md for the complete runbook, and finish with its evidence receipt.
+> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/SETUP.md for the complete runbook, and finish with its evidence receipt.
 
 Or add the [shared template](https://x.ai/bot/mdEos5JSffq0MWjqCPsCo) (republished 9 December from release 1.10.2) and send **Start the desk.** Both read the same tagged instructions.
 
@@ -77,7 +77,7 @@ npm exec --package=skills@1.10.1 -- skills add galleonlabs/hypergrok-trading-des
 As an npm resource package:
 
 ```bash
-npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.10.3
+npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.11.0
 python3 node_modules/hypergrok-trading-desk/scripts/desk_doctor.py --offline
 ```
 
@@ -138,17 +138,15 @@ You type `approve HG-20260816-01`. Once the pre-send checks and your runtime's a
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="assets/controls-mobile.svg">
-    <img src="assets/controls.svg" width="800" alt="Trading controls, what holds on every trade. Approval: by default you approve each ticket by id, after seeing the order. One key: a trade-only API wallet in your secret store; it cannot withdraw. One writer: six roles read, one sends once per approval and reconciles. Sizing: sized on a stressed stop with slippage and fees on both legs. Ceilings: your limits can tighten the desk's caps, never loosen them. Testnet: each new kind of action is rehearsed with play money first. Journal: process and outcome are graded separately.">
+    <img src="assets/controls.svg" width="800" alt="Trading controls, what holds on every trade. Approval: by default you approve each ticket by id, after seeing the order. One key: an API wallet in your secret store; it cannot withdraw. One writer: six roles read, one sends once per approval and reconciles. Sizing: sized on a stressed stop with slippage and fees on both legs. Ceilings: your limits can tighten the desk's caps, never loosen them. Testnet: each new kind of action is rehearsed with play money first. Journal: process and outcome are graded separately.">
   </picture>
 </p>
 
-- **You approve each trade**, by ticket id, after seeing the exact order. The gate that enforces it sits outside the chat (in Grok Bot, an Auto-review **Ask first** rule), because a Bot that can read an approval could also write one.
-- **A trade-only API wallet** is the only key the desk holds, kept in your runtime's secret store. It can trade; it cannot withdraw.
-- **One writer.** Six roles read; one sends, once per approval, and reconciles by client order id.
-- **Sized on a stressed stop.** Sizing includes assumed stop slippage and taker fees on both legs. Actual losses can exceed that assumption. [What a stop costs](docs/STOP_COST.md)
-- **Ceilings you cannot trade through.** Your limits file can tighten the desk's caps, never loosen them.
-- **Testnet first.** Each new kind of action is rehearsed with play money before mainnet.
-- **Process and outcome graded separately**, in a journal you can read.
+Three details behind the panel:
+
+- **The approval gate sits outside the chat.** In Grok Bot it is an Auto-review **Ask first** rule, because a Bot that can read an approval could also write one.
+- **The API wallet can trade but cannot withdraw** or send funds to another wallet. It can still sign some moves inside your own account (between balances, sub-accounts, vaults and staking) and spend HYPE or USDC on fees; the desk leaves those to you.
+- **A stressed stop is an assumption, not a cap.** Actual losses can exceed it. [What a stop costs](docs/STOP_COST.md)
 
 **Opt-in automation.** In Claude Code only, you can write a [standing mandate](docs/STANDING_MANDATE.md): your own markets, limits and daily loss stop. Orders inside it go out without asking. Its limits are yours and may exceed the default ceilings, and testnet rehearsal becomes your call. Each order still needs a Risk PASS, a resting stop and a journal entry. The desk never writes or widens a mandate, and one line revokes it.
 
@@ -169,7 +167,7 @@ Six read-only Python tools ship with the desk. Each uses only the standard libra
 
 ## Docs
 
-| | |
+| Doc | What it covers |
 | --- | --- |
 | [How the desk works](docs/ARCHITECTURE.md) | Roles, files and trust boundaries |
 | [FAQ](docs/FAQ.md) | Keys, approvals, testnet, customising the team |

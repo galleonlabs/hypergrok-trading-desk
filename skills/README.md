@@ -18,7 +18,7 @@ Seventeen skills in the portable `SKILL.md` format (`name` and `description` fro
 | [hyperliquid-orders](hyperliquid-orders/SKILL.md) | Limit, IOC, TP/SL with grouping, cloid, cancel, modify, rounding, response statuses, error strings | **yes** | Execution Trader |
 | [hyperliquid-positions](hyperliquid-positions/SKILL.md) | Leverage and margin mode, isolated margin, margin tiers, liquidation, closing, protection checks | **yes** (leverage, closes) | Execution Trader, Risk Manager (reads) |
 | [hyperliquid-websocket](hyperliquid-websocket/SKILL.md) | Live subscriptions, watch processes, heartbeat and supervision | no | Market Analyst, Execution Trader, Strategist |
-| [hyperliquid-advanced](hyperliquid-advanced/SKILL.md) | Dead-man's switch, TWAP, spot orders, expiresAfter, agent approval from code, sub-accounts, HIP-3, what the desk does not do | **yes** (some) | Execution Trader |
+| [hyperliquid-advanced](hyperliquid-advanced/SKILL.md) | Dead-man's switch, TWAP, trailing stops, scale orders, HIP-4 outcomes, priority and builder fees, spot orders, raw L1 actions, sub-accounts, HIP-3, guided procedures for fund moves | **yes** (some) | Execution Trader |
 | [hyperliquid-api-reference](hyperliquid-api-reference/SKILL.md) | Request and action reference, statuses, asset ids, tick/lot, rate limits, WS types, error strings, docs links | no | everyone |
 
 ## Desk skills (how the team works)

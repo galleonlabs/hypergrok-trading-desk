@@ -6,7 +6,7 @@ What "vulnerability" means for a repository of instructions: any prose or snippe
 
 Operating reminders that live in the skills:
 
-+ Only a trade-only Hyperliquid API wallet key ever reaches the desk computer, provisioned through Grok Bot's secure secret store, never through chat.
++ Only a Hyperliquid API wallet key, which cannot withdraw or send funds to another wallet and is used only for ticket actions, ever reaches the desk computer, provisioned through Grok Bot's secure secret store, never through chat.
 + All Bots for one user share a computer and sign-ins, so Bot identity is not a credential boundary; the key's permissions and the ticket protocol are.
 + The native approval control must cover the actual SDK, script and HTTP send paths. If coverage is unverified, remain research-only and do not provision a key. A chat phrase, mutable proposal file or regex hook does not enforce approval.
 + In Claude Code, the plugin's [exchange write gate](hooks/exchange_write_gate.py) asks the user before any Bash command, or script it names, that looks like a signed `/exchange` request. It never approves anything and cannot bind a send to an account, network, ticket or expiry, so it is a backstop and does not count as native approval coverage.

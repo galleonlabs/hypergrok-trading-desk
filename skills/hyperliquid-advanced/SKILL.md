@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-advanced
-description: Less common Hyperliquid actions and their rules - dead-man's switch (scheduleCancel), TWAP orders, spot orders, expiresAfter and nonces, API wallet approval from code, sub-account and vault addressing, HIP-3 dexs, and what the desk deliberately does not do (transfers, withdrawals, builder fees, staking). Write actions are Execution Trader only, on an approved ticket. Use when a ticket asks for one of these or when a user asks whether the desk can.
+description: Every Hyperliquid action beyond plain orders and how the desk supports it - dead-man's switch, TWAP, trailing stops, scale orders, HIP-4 outcome trading with split, merge and negate, order priority fees, builder codes, spot orders, expiresAfter and nonces, raw L1 actions the SDKs lack, sub-account and vault addressing, HIP-3 dexs, rate-limit purchases, and the guided procedures the user performs with the main wallet (withdrawals, transfers, sends, vault and staking moves, agent and builder approvals). Writes are Execution Trader only, on an approved ticket. Use when a ticket asks for one of these or when a user asks whether the desk can.
 license: MIT
 metadata:
-  version: "1.1.2"
+  version: "1.2.0"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -11,25 +11,45 @@ metadata:
 
 # Hyperliquid advanced actions
 
-Uses the same header as `hyperliquid-orders` (`info`, `exchange`, `ACCOUNT`, `round_px`, `round_sz`, `new_cloid`). Everything that signs is Execution Trader only, on a ticket.
+Uses the header from `hyperliquid-orders` (`info`, `exchange`, `ACCOUNT`, `round_px`, `round_sz`, `bounded_px`, `new_cloid`). The desk supports every official action in one of two ways:
+
+- **Ticket action.** Anything the API wallet signs that trades or manages a position: Risk PASS, approval by ticket id, one bounded send by the Execution Trader, reconciliation (`desk-execution-protocol`). A standing mandate covers none of the actions on this page unless [the mandate rules](../../docs/STANDING_MANDATE.md) name it.
+- **Guided procedure.** Anything that moves funds out of the trading balances or needs the main wallet. The desk prepares the exact action and the user performs it (last section). This holds even where the API wallet could technically sign it.
+
+## Raw L1 actions from Python
+
+Python SDK 0.24.1 has no method for `twapOrder`, `twapCancel`, `trailingStop`, `userOutcome`, `topUpIsolatedOnlyMargin`, `reserveRequestWeight` or orders on outcome assets. Sign those with the SDK's own L1 signer; never hand-roll the hash. The hash depends on key order, so write keys in the order the [exchange docs](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint) list them.
+
+```python
+from hyperliquid.utils.signing import float_to_wire, get_timestamp_ms, sign_l1_action
+
+def send_l1(action):
+    """One signed L1 action the SDK has no method for. Record the printed nonce before it goes."""
+    if exchange.expires_after is None:
+        raise SystemExit("call exchange.set_expires_after(...) from the ticket first")
+    nonce = get_timestamp_ms()
+    print("nonce", nonce, "expiresAfter", exchange.expires_after, flush=True)
+    sig = sign_l1_action(exchange.wallet, action, exchange.vault_address, nonce,
+                         exchange.expires_after, exchange.base_url == constants.MAINNET_API_URL)
+    return exchange._post_action(action, sig, nonce)
+```
+
+TypeScript signs the same way with `signL1Action` from `@nktkas/hyperliquid/signing` and posts with `transport.request("exchange", {...})` (trailing stop below). A wrong field order or type is rejected as `User or API Wallet 0x... does not exist.`, which is a failed send, not a silent one; rehearse each raw action on testnet first.
 
 ## Dead-man's switch (`scheduleCancel`)
 
-Tells the exchange to cancel **all** of the account's open orders at a future time unless you push the time out or clear it. Useful when the desk runs a watch that could die while resting orders sit on the book. The user asks for it explicitly; the report states the time.
+Cancels **all** of the account's open orders at a future time unless pushed out or cleared. The user asks for it explicitly; the report states the time.
 
 ```python
-from hyperliquid.utils.signing import get_timestamp_ms
-res = exchange.schedule_cancel(get_timestamp_ms() + 10 * 60 * 1000)   # 10 minutes out; must be >= 5 s in the future
+res = exchange.schedule_cancel(get_timestamp_ms() + 10 * 60 * 1000)   # 10 minutes out; must be >= 5 s ahead
 res = exchange.schedule_cancel(None)                                    # clear it
 ```
 
-TypeScript: `await exchange.scheduleCancel({ time: Date.now() + 600_000 })`; omit `time` to clear. Limits: at most 10 triggers per day per account (resets 00:00 UTC).
-
-**It cancels protective stops too, and it is not position-aware.** If it fires while a position is open, that position is left naked on the exchange and nothing re-arms it automatically. So: it is for a desk with resting orders and no position, or for a user who has explicitly accepted that outcome for this account. Do not arm it as routine hygiene while a position is open. If it does fire with a position open, that is an unprotected position the moment it lands - declare it and run playbook D in `desk-incident-response` at priority, rather than treating re-arming as clean-up.
+TypeScript: `await exchange.scheduleCancel({ time: Date.now() + 600_000 })`; omit `time` to clear. At most 10 triggers per day (reset 00:00 UTC). **It cancels protective stops too and is not position-aware.** It is for a desk with resting orders and no position, or for a user who accepted that outcome for this account. If it fires with a position open, that position is unprotected: declare it and run playbook D in `desk-incident-response`.
 
 ## TWAP
 
-Splits a size into slices at fixed intervals (30 seconds minimum) over `m` minutes: 5 minutes to 7 days per the docs, though the TypeScript SDK's schema caps `m` at 1440 (24 hours), so longer runs need the raw action. Minimum 100 USD total; each slice capped at 3% slippage; `t: true` randomises slice sizes by up to 20%. Not in the Python SDK's high-level `Exchange`; use TypeScript or the raw action.
+Splits a size into slices at least 30 seconds apart over `m` minutes (5 minutes to 7 days); minimum 100 USD total; each slice capped at 3% slippage; `t: true` randomises slice size by up to 20%. A slice that falls behind is caught up later, up to 3 times the normal slice. The app's TWAP trigger price and max/min price are not fields of the API action. The TypeScript SDK caps `m` at 1440; longer runs use the raw action.
 
 ```ts
 const twap = await exchange.twapOrder({ twap: { a, b: true, s: "10", r: false, m: 30, t: true } });
@@ -37,15 +57,65 @@ const twapId = (twap.response.data.status as { running: { twapId: number } }).ru
 await exchange.twapCancel({ a, t: twapId });
 ```
 
-Raw action: `{"type":"twapOrder","twap":{"a":1,"b":true,"s":"10","r":false,"m":30,"t":true}}`; response `{"status":{"running":{"twapId":N}}}` or `{"status":{"error":"..."}}`. Monitor with the `twapStates` / `userTwapSliceFills` WebSocket subscriptions or `userTwapSliceFills` reads; TWAP fills carry a zero hash. A TWAP is still one ticket; the ticket states size, minutes, randomisation and reduce-only.
+Python: `send_l1({"type": "twapOrder", "twap": {"a": a, "b": True, "s": "10", "r": False, "m": 30, "t": True}})`, then `{"type": "twapCancel", "a": a, "t": twap_id}`. Response `{"status":{"running":{"twapId":N}}}` or `{"status":{"error":"..."}}`. Monitor with `twapStates`, `userTwapSliceFills` and `userTwapHistory` (`hyperliquid-websocket`); slice fills carry a zero hash. The ticket states size, minutes, randomisation, reduce-only and the worst case of 3% per slice.
+
+## Trailing stop (`trailingStop`)
+
+A market order that fires when the **mark** price retraces from its best level since activation by a fixed distance (`{"px": "25"}`) or a percentage (`{"pct": "1.5%"}`). A sell trailing stop tracks the highest mark and triggers at `high - distance` or `high x (1 - pct)`; a buy tracks the lowest mark. `activationPx` (optional) delays tracking until the mark reaches it. Perps only. Neither SDK has a method.
+
+```python
+coin = "ETH"
+action = {"type": "trailingStop", "asset": info.name_to_asset(coin), "isBuy": False,
+          "sz": float_to_wire(round_sz(coin, 0.51)), "reduceOnly": True,
+          "retracement": {"pct": "1.5%"}, "activationPx": None}
+res = send_l1(action)           # {"status":"ok","response":{"type":"trailingStop","data":{"oid":N}}}
+```
+
+```ts
+import { signL1Action } from "@nktkas/hyperliquid/signing";
+const action = { type: "trailingStop", asset: a, isBuy: false, sz: "0.51", reduceOnly: true,
+                 retracement: { pct: "1.5%" }, activationPx: null };
+const nonce = Date.now(), expiresAfter = nonce + 60_000;      // record both before sending
+const signature = await signL1Action({ wallet, action, nonce, isTestnet, expiresAfter });
+const res = await transport.request("exchange", { action, signature, nonce, expiresAfter });
+```
+
+Desk rules: the action has **no cloid and no worst-price bound**, so a lost response is found by oid, asset, side and size in `frontendOpenOrders` and `historicalOrders`, and sizing assumes a stressed market fill. It is fixed-size, with no position-tied form. It is an extra exit, never the ticket's protective stop: the fixed reduce-only stop stays resting. To remove it, cancel by its oid and confirm it has left `frontendOpenOrders`. The docs show no cancel example and no sample of its open-order fields, so rehearse placement, the read-back and the cancel on testnet first.
+
+## Scale orders
+
+The app's scale order is several limit orders across a price range. On the API it is one `order` action with one leg per price, each with its own cloid, using `round_px`/`round_sz` per leg and `grouping: "na"`. One ticket lists every leg; Risk sizes the total as if all legs fill. Each leg counts once against the address rate limit, and each leg must clear the 10 USD minimum.
+
+## HIP-4 outcome markets
+
+Outcomes are fully collateralised contracts that settle between 0 and 1 quote token per share: no leverage, no liquidation, no funding. Each outcome has two sides (usually Yes and No, from `sideSpecs` in `outcomeMeta`). At settlement side 0 pays `settleFraction` and side 1 pays `1 - settleFraction`. The two books are merged: buying side 0 at `p` is the same as selling side 1 at `1 - p`. A *question* groups outcomes of which exactly one settles to Yes. Reads, ids and live precision are in `hyperliquid-market-data`.
+
+- **Trade a side** with a normal `order` on asset `100000000 + 10 x outcome + side` (wire coin `#<encoding>`; balances show as `+<encoding>`). The worst loss of a buy is price x size plus fees.
+- **Split** `X` quote tokens into `X` of each side; **merge** `X` of each side back into `X` quote; **merge question** turns `X` Yes of every outcome in a question into `X` quote; **negate** turns `X` No of one outcome into `X` Yes of every other outcome in the question. `amount: null` merges the maximum.
+
+```ts
+const outcome = 70048, side = 0, question = 847;            // ids from outcomeMeta, read live
+const asset = 100_000_000 + 10 * outcome + side;
+await exchange.order({ orders: [{ a: asset, b: true, p: "0.34", s: "10", r: false, t: { limit: { tif: "Ioc" } }, c: cloid }], grouping: "na" });
+await exchange.userOutcome({ splitOutcome: { outcome, amount: "10" } });
+await exchange.userOutcome({ mergeOutcome: { outcome, amount: null } });
+await exchange.userOutcome({ negateOutcome: { question, outcome, amount: "5" } });
+await exchange.userOutcome({ mergeQuestion: { question, amount: null } });
+```
+
+Python: build outcome orders with `order_request_to_order_wire(request, 100_000_000 + encoding)` and `order_wires_to_order_action([wire])` from `hyperliquid.utils.signing`, then `send_l1`; split and merge are `send_l1({"type": "userOutcome", "splitOutcome": {"outcome": 70048, "amount": "10"}})` and the other three keys. The Python `Info` name map has no outcome coins. Order priority fees do not apply to outcome assets. A ticket names the outcome, side, its `description` and expiry, the settlement rule and the worst-case loss. Never infer the settlement source from the name alone.
+
+## Order priority fees and builder codes
+
+- **Priority:** `grouping: {"p": N}` on an order buys latency priority at `N / 1e8` of filled (IOC) or resting (ALO) notional. It is paid from undelegated staking HYPE and burned. It only applies when every order is IOC, or every order is a non-reduce-only ALO, and none is on an outcome. The ticket states the rate and its cost in USD. Python passes it as `bulk_orders(..., grouping={"p": N})`; TypeScript as `grouping: { p: N }`.
+- **Builder fee:** `builder: {"b": address, "f": tenths_of_bp}` on an order pays that builder up to the cap the user approved with the main wallet (`approveBuilderFee`, a guided procedure; at most 0.1% on perps and 1% on spot; 10 approvals at a time). Read the cap with `maxBuilderFee` and the list with `approvedBuilders` before a builder ticket.
 
 ## Spot orders
 
-Same `order` action; asset id is `10000 + index` of the pair in `spotMeta.universe`; size decimals are the **base token's** `szDecimals`; price gets `8 - szDecimals` decimals (still 5 significant figures); minimum order value is 10 quote tokens. The Python SDK resolves `"PURR/USDC"` (and app-style aliases such as `"HYPE/USDC"` where unambiguous) to the spot asset id for you:
+Same `order` action; asset id is `10000 + index` in `spotMeta.universe`; size decimals are the **base token's** `szDecimals`; prices get `8 - szDecimals` decimals (still 5 significant figures); minimum 10 quote tokens. The Python SDK resolves `"PURR/USDC"` and unambiguous app names such as `"HYPE/USDC"`.
 
 ```python
-# header from hyperliquid-orders, then spot-specific rounding from spotMeta
-from hyperliquid.utils.signing import float_to_wire
+from decimal import Decimal, ROUND_DOWN, ROUND_UP, ROUND_HALF_UP
 pair_name = "PURR/USDC"
 spot = info.spot_meta()
 pair = next(p for p in spot["universe"] if p["name"] == pair_name)
@@ -55,8 +125,7 @@ def round_px_spot(px, rounding=ROUND_HALF_UP):
     value = Decimal(str(px))
     if not value.is_finite() or value <= 0:
         raise ValueError("spot price must be finite and positive")
-    max_dec = max(8 - base_dec, 0)
-    exponent = min(0, max(value.adjusted() - 4, -max_dec))
+    exponent = min(0, max(value.adjusted() - 4, -max(8 - base_dec, 0)))
     result = value.quantize(Decimal(1).scaleb(exponent), rounding=rounding)
     if result <= 0:
         raise ValueError("spot price rounds to zero")
@@ -73,68 +142,68 @@ def round_sz_spot(sz):
 
 def bounded_px_spot(reference, slippage, is_buy):
     reference, slippage = Decimal(str(reference)), Decimal(str(slippage))
-    if not reference.is_finite() or reference <= 0:
-        raise ValueError("spot reference must be finite and positive")
-    if not slippage.is_finite() or not 0 <= slippage < 1:
-        raise ValueError("slippage must be a fraction in [0, 1)")
+    if not reference.is_finite() or reference <= 0 or not slippage.is_finite() or not 0 <= slippage < 1:
+        raise ValueError("reference must be positive and slippage a fraction in [0, 1)")
     bound = reference * (1 + slippage if is_buy else 1 - slippage)
     return round_px_spot(bound, rounding=ROUND_DOWN if is_buy else ROUND_UP)
 
 sz, px = round_sz_spot("120"), round_px_spot("0.1234")
 assert sz * px >= 10, "below the 10 quote-token minimum"
 sdk_sz, sdk_px = float(sz), float(px)
-assert Decimal(float_to_wire(sdk_sz)) == sz, "SDK changed the approved size"
-assert Decimal(float_to_wire(sdk_px)) == px, "SDK changed the approved price"
+assert Decimal(float_to_wire(sdk_sz)) == sz and Decimal(float_to_wire(sdk_px)) == px, "SDK changed the approved size or price"
 res = exchange.order(pair_name, True, sdk_sz, sdk_px, {"limit": {"tif": "Gtc"}}, cloid=new_cloid())
 ```
 
-These helpers retain Decimal values until the SDK boundary, preserve valid integer prices, and reject nonfinite or zero results. For a bounded spot IOC use `bounded_px_spot` with the ticket's reference and fractional slippage: buys round down within the ceiling and sells round up within the floor. Verify the final encoded SDK price against that bound before signing; never widen it to obtain a fill.
-
-Read balances with `spotClearinghouseState` (`hyperliquid-account`). Spot has no leverage and no liquidation. Under `unifiedAccount`/`portfolioMargin` abstraction modes balances behave differently; the desk stays in the default mode unless the user changes it in the app.
+The helpers keep Decimal values until the SDK boundary and reject nonfinite or zero results. For a bounded spot IOC use `bounded_px_spot`: buys round down within the ceiling, sells round up within the floor. Never widen a bound to get a fill. Spot has no leverage and no liquidation; read balances with `spotClearinghouseState`. Under `unifiedAccount` or `portfolioMargin` balances behave differently; the desk stays in the default mode unless the user changes it.
 
 ## expiresAfter and nonces
 
-- Every signed action carries a `nonce` (unix ms). The SDKs manage it. Nonces are per **signer**, so two processes signing with the same API wallet at the same time will collide; the desk keeps one Execution Trader and one process at a time.
-- `expiresAfter` (ms) makes an action void if it reaches the exchange after that time. Useful protection against a delayed duplicate after a reconnect: `exchange.set_expires_after(get_timestamp_ms() + 60_000)` in Python (applies to following L1 actions; must be `None` for user-signed actions), or per-call `{ expiresAfter }` in TypeScript. A stale rejection costs 5x rate-limit weight, so keep it generous (a minute) rather than tight.
-- Hyperliquid retains the highest 100 nonces for each signer and permits out-of-order acceptance within that window. A newer nonce does not invalidate every lower nonce.
-- `noop` marks its own nonce used. To invalidate an unknown in-flight action, a recovery ticket must bind it to the **original exact signed nonce**, the same API wallet signer and the same network. Risk PASS, user approval by id and the native approval gate still apply; only the Execution Trader sends it, once. Confirm that the noop was accepted, then reconcile the original order and account. A nonce-reuse rejection does not confirm the noop landed or establish whether the original executed. If the original nonce is unavailable or the noop result is unconfirmed, keep the reservation and pause new risk; escalate to the Desk Lead and user. See `desk-execution-protocol` for expiry-based recovery.
+- Every signed action carries a `nonce` (unix ms), tracked per **signer**: two processes on one API wallet collide, so the desk runs one Execution Trader process at a time.
+- `expiresAfter` (ms) voids an action that arrives later. Python `exchange.set_expires_after(get_timestamp_ms() + 60_000)` applies to the following L1 actions (it must be `None` for user-signed ones); TypeScript takes `{ expiresAfter }` per call. A stale rejection costs 5x rate-limit weight, so allow about a minute.
+- Hyperliquid keeps the highest 100 nonces per signer and accepts out-of-order nonces within that window; a newer nonce does not invalidate lower ones.
+- `noop` marks its own nonce used. To invalidate an unknown in-flight action, a recovery ticket binds it to the **original exact signed nonce**, the same signer and network; Risk PASS, approval by id and the native gate still apply, and only the Execution Trader sends it, once. Confirm the noop was accepted, then reconcile the original order and the account. A nonce-reuse rejection proves neither. If the original nonce is unavailable or the noop result is unconfirmed, keep the reservation, pause new risk and escalate (`desk-execution-protocol`).
 
-## Approving an API wallet from code
+## Sub-accounts, vaults and HIP-3 dexs
 
-The desk's path is the app (`hyperliquid-setup` section 4), because approval must be signed by the **main** wallet and that key never touches the desk computer. For reference only: `Exchange(main_wallet).approve_agent(name)` in Python generates a fresh agent key and returns `(result, agent_private_key)`; TypeScript `exchange.approveAgent({ agentAddress, agentName })` approves an address you generated. Named agents can carry an expiry via `"name valid_until <ms>"` (up to 180 days); an account may hold 1 unnamed and up to 3 named agents, plus 2 named per sub-account; re-approving the same name (or a new unnamed agent) replaces the previous key. Never reuse a revoked agent address.
-
-## Sub-accounts and vaults
-
-Orders can be sent **for** a sub-account or vault by setting `vaultAddress` (Python: `Exchange(..., vault_address="0x...")`; TypeScript: `defaultVaultAddress` or per-call `{ vaultAddress }`); the API wallet of the master signs. Reads for that address use the sub-account/vault address as `user`. The desk supports this only if the user asks and records it in `desk.md`; it never creates sub-accounts or transfers funds into or out of them.
-
-## HIP-3 builder dexs
-
-Other perp dexs exist beside the main one (`perpDexs`). Coins are `dex:COIN`, asset ids are `100000 + 10000 x dex index + index in that dex's meta`, margin is often isolated-only, and reads take a `dex` parameter. Off by default on the desk; if the user wants one, everything above applies with the prefixed coin name and the dex's own `meta`.
+- **Trading for** a sub-account or a vault the user leads is a ticket action: set `vaultAddress` (Python `Exchange(..., vault_address="0x...")`; TypeScript `defaultVaultAddress` or per call). The user records that account in `desk.md` first; reads use that address as `user`. One API wallet signing for several accounts shares one nonce set, so use one wallet per account in parallel work.
+- **HIP-3 dexs** (`perpDexs`): coins are `dex:COIN`, asset ids `100000 + 10000 x dex index + index`, margin is often isolated-only, reads take `dex`. Off by default; when the user opts in, everything above applies with the prefixed name and that dex's `meta`.
 
 ## Rate limits and `reserveRequestWeight`
 
-Address-based limits for actions: a buffer of 10,000 plus 1 per 1 USDC of cumulative volume; when exhausted, 1 action per 10 seconds (cancels get extra headroom). A batch of n orders or cancels counts n times. Check `userRateLimit`. An account can buy more with `reserveRequestWeight` (0.0005 USDC each, paid from the perp balance). The desk does not do this automatically; mention it if the user hits the limit. Per-IP `/exchange` weight is `1 + floor(batch size / 40)`.
+Address limits: a 10,000 buffer plus 1 action per 1 USDC of cumulative volume, then 1 per 10 seconds; cancels get `min(limit + 100000, 2 x limit)`. A batch of n counts n times. Check `userRateLimit`. Buying more is a ticket action: `send_l1({"type": "reserveRequestWeight", "weight": W})` (TypeScript `exchange.reserveRequestWeight({ weight })`) costs `W x 0.0005` USDC from the perp balance, stated on the ticket. The optional `destination` pays for another account; that is a guided procedure.
 
-## Deliberately not on this desk
+## Guided procedures (the user performs them)
 
-These exist in the API and SDKs; the desk does not use them, and the user does them in the Hyperliquid app with their main wallet:
+The desk never requests, holds or uses a main-wallet or withdraw-capable key, and never signs these with the API wallet even where it technically could. It writes a procedure block in the proposal file and the user acts in the Hyperliquid app or with their own wallet:
 
-| Action | What it does |
-| --- | --- |
-| `usdSend`, `spotSend`, `sendAsset` | send USDC or tokens to another address or between dexs (`agentSendAsset`, the self-only variant, is L1-signed and agent-capable) |
-| `withdraw3` | withdraw USDC to Arbitrum |
-| `usdClassTransfer` | move USDC between perp and spot balances |
-| `vaultTransfer`, `subAccountTransfer`, `createSubAccount` | move funds into or out of vaults and sub-accounts (L1-signed, so an API wallet technically can; the desk's rule is the guard) |
-| `approveBuilderFee`, `builder` on orders | let a builder charge a fee on your orders |
-| `cDeposit`, `cWithdraw`, `tokenDelegate` | HYPE staking (`cDeposit2`, the agent deposit variant, is L1-signed, so an API wallet technically can; the desk's rule is the guard) |
-| `userSetAbstraction` and friends | change the account's margin mode (`agentSetAbstraction` is L1-signed and agent-capable; same guard) |
+```
+PROCEDURE HG-20261213-02 | mainnet | account 0xabc...def
+action: usdClassTransfer  amount: 250 USDC  direction: perp -> spot
+where: app > Portfolio > Transfer (signed by your main wallet)
+check after: spotClearinghouseState and clearinghouseState for this account; userNonFundingLedgerUpdates entry
+the desk will not: sign this, ask for your key or seed, or retry it
+```
 
-If a ticket asks for one of these, the Execution Trader declines and the Desk Lead explains why (`desk-operating-model`, "Excluded on purpose").
+| Group | Actions | Signed by |
+| --- | --- | --- |
+| Withdraw and send | `withdraw3` (to Arbitrum, $1 fee), `usdSend`, `spotSend`, `sendAsset`, `sendToEvmWithData` | main wallet |
+| Move between own balances | `usdClassTransfer`; `agentSendAsset` (to the same address only: perp dexs, spot, from a sub-account) | main wallet; agent-capable |
+| Sub-accounts | `createSubAccount`, `subAccountTransfer`, `subAccountSpotTransfer`, `subAccountModify` | agent-capable |
+| Vaults and HIP-3 backstops | `vaultTransfer` (any vault), `hip3LiquidatorTransfer` (multiples of 1,000 quote; principal only withdrawable); leader actions `createVault`, `vaultModify`, `vaultDistribute` | agent-capable |
+| Staking | `cDeposit`, `cWithdraw` (7-day queue), `tokenDelegate` (1-day lockup); `cDeposit2`; `claimRewards` | main wallet; agent-capable |
+| Account mode | `userSetAbstraction`, `userPortfolioMargin`, deprecated `userDexAbstraction`; `agentSetAbstraction`, deprecated `agentEnableDexAbstraction` | main wallet; agent-capable |
+| Borrow and lend | `borrowLend` (supply, withdraw, borrow, repay); not on the exchange-endpoint page, shape from the TypeScript SDK | agent-capable, unverified |
+| Keys and fees | `approveAgent` (`hyperliquid-setup` section 4), `approveBuilderFee`, `convertToMultiSigUser`; `multiSig` | main wallet; multi-sig signers |
+| Spending and profile | `gossipPriorityBid` (HYPE from spot, burned); `reserveRequestWeight` with `destination`; `setReferrer`, `registerReferrer`, `setDisplayName` | agent-capable |
+| Roles the desk account does not hold | deployers (`perpDeploy`, `spotDeploy`, `outcomeDeploy`, `activateOutcomeDeployer`), validators (`validatorL1Stream`, `CSignerAction`, `CValidatorAction`), `authorizeAqav2Role` | role key |
+
+"Agent-capable" means the action is L1-signed per the exchange docs, so an API wallet could sign it; the desk's rule is the guard, and the Claude Code gate asks before every one. Reads that confirm each procedure are in `hyperliquid-account`.
 
 ## Pitfalls
 
 - A dead-man's switch that fires also removes stops. Re-arm protection.
-- TWAP minimum size and duration errors (`Invalid TWAP duration`) come back inside `status`, not as `resting`.
+- TWAP and trailing-stop errors come back inside `status` or as a top-level `err`, not as `resting`.
+- A trailing stop has no cloid: record its oid from the response, and reconcile a lost response by asset, side and size.
+- Outcome prices are probabilities in quote units; a buy at 0.34 risks 0.34 per share, not the notional of the underlying.
 - Spot size decimals come from the base token, not the pair; ids differ per network.
 - Reusing an agent address after revocation can replay old signed actions; generate fresh keys.
-- Two signers on one API wallet in parallel: nonce collisions and rejected actions.

@@ -3,7 +3,7 @@ name: desk-incident-response
 description: What the desk does when something goes wrong on Hyperliquid - unknown send results, unexpected fills or positions, unprotected positions, stuck or orphaned orders, API outages, rate limiting, and suspected API wallet compromise. Contain first, reconcile from the exchange record, act only through approved tickets, then review. Use the moment anything does not match the ticket.
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: desk
 ---
@@ -75,7 +75,7 @@ Signs: orders or fills the desk did not send, leverage changes nobody approved, 
 4. Rotate: new key through the secure secret card only; nothing pasted in chat; journal the rotation time.
 5. Incident review with a timeline.
 
-Remember the shared computer: every Bot could read the key's environment; that is why only an API wallet key (trade-only, cannot withdraw) is ever provisioned, and why testnet comes first.
+Remember the shared computer: every Bot could read the key's environment; that is why only an API wallet key (it cannot withdraw or send funds to another wallet, and the desk uses it only for ticket actions) is ever provisioned, and why testnet comes first.
 
 ### H. Daily loss stop hit
 

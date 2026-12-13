@@ -1,6 +1,6 @@
 # Hyperliquid trading desk for Claude Code
 
-HyperGrok turns Claude Code into a Hyperliquid trading desk: seven roles as subagents and seventeen agent skills for research, risk, execution and review. It is open source (MIT), starts read-only on public market data, and sends an order only for a ticket you approve by id, or one inside a [standing mandate](STANDING_MANDATE.md) you write yourself, with a trade-only API wallet you provide.
+HyperGrok turns Claude Code into a Hyperliquid trading desk: seven roles as subagents and seventeen agent skills for research, risk, execution and review. It is open source (MIT), starts read-only on public market data, and sends an order only for a ticket you approve by id, or one inside a [standing mandate](STANDING_MANDATE.md) you write yourself, with an API wallet you provide, which cannot withdraw.
 
 ## Install
 
@@ -30,14 +30,14 @@ Then start with the desk's operating model:
 Ask the desk for a market brief, for example "Brief me on ETH". The reads use Hyperliquid's public `/info` endpoint, with no wallet or account. The same read works from a terminal:
 
 ```bash
-git clone --depth 1 --branch v1.10.3 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
 
 ## When you want to trade
 
-Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for a trade-only API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. If you write a standing mandate, the approval step becomes the mandate check, and runs nobody is watching (`claude -p` from your own scheduler, or `/loop`) may send inside it. Read the [risk statement and setup](STANDING_MANDATE.md) first.
+Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. If you write a standing mandate, the approval step becomes the mandate check, and runs nobody is watching (`claude -p` from your own scheduler, or `/loop`) may send inside it. Read the [risk statement and setup](STANDING_MANDATE.md) first.
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
 

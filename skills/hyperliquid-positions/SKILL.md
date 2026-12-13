@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-positions
-description: Manage Hyperliquid perp positions and margin from the desk computer - read positions and margin, set leverage and cross/isolated mode, add isolated margin, understand margin tiers and liquidation price, close a position with a reduce-only IOC, and clean up orphaned orders. Write actions are Execution Trader only, on an approved or mandate-covered ticket. Use for leverage changes, closes, protection checks and margin questions.
+description: Manage Hyperliquid perp positions and margin from the desk computer - read positions and margin, set leverage and cross/isolated mode, add, remove or top up isolated margin, understand margin tiers and liquidation price, close a position with a reduce-only IOC, and clean up orphaned orders. Write actions are Execution Trader only, on an approved or mandate-covered ticket. Use for leverage changes, closes, protection checks and margin questions.
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -71,7 +71,9 @@ Add isolated margin to an existing isolated position (USD amount):
 res = exchange.update_isolated_margin(50.0, "ETH")            # adds 50 USDC of margin to the ETH isolated position
 ```
 
-TypeScript: `await exchange.updateLeverage({ asset: a, isCross: true, leverage: 3 })`; `await exchange.updateIsolatedMargin({ asset: a, isBuy: true, ntli: 50 * 1e6 })` (`ntli` is USD x 1e6).
+A negative amount removes margin (`strictIsolated` markets refuse removal). To aim at a leverage instead of a USD amount, `topUpIsolatedOnlyMargin` sets the isolated margin of an isolated-only position to what that leverage needs; Python 0.24.1 has no method, so use `send_l1({"type": "topUpIsolatedOnlyMargin", "asset": a, "leverage": "3"})` from `hyperliquid-advanced`. Each is its own ticket; a mandate covers none of them beyond what the ticket itself needs.
+
+TypeScript: `await exchange.updateLeverage({ asset: a, isCross: true, leverage: 3 })`; `await exchange.updateIsolatedMargin({ asset: a, isBuy: true, ntli: 50 * 1e6 })` (`ntli` is USD x 1e6, negative removes); `await exchange.topUpIsolatedOnlyMargin({ asset: a, leverage: "3" })`.
 
 ## Close a position (write)
 
@@ -111,6 +113,10 @@ curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"
 ```
 
 `side` is `B` (buy) or `A` (sell). A long's stop is an `A` trigger below mark with `reduceOnly: true`; a short's is a `B` trigger above mark. Missing, or undersized without being position-tied: report **unprotected** to the Desk Lead (`desk-incident-response` playbook D).
+
+## Outcome holdings
+
+HIP-4 outcome shares are not perp positions: no leverage, margin, funding or liquidation. They appear in `spotClearinghouseState` as `+<encoding>` balances and trade as `#<encoding>`. Their risk is the price paid, and a protective stop does not apply; close by selling the side or merging it back (`hyperliquid-advanced`).
 
 ## Liquidation distance
 

@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-orders
-description: Place, cancel and modify Hyperliquid orders correctly from the desk computer - limit and IOC (market-style) orders, take-profit and stop-loss trigger orders with grouping, client order ids, reduce-only, batch actions, price and size rounding, and how to read every response status. Write path - Execution Trader only, on an approved ticket. Use for any order action and for reconciling by cloid.
+description: Place, cancel and modify Hyperliquid orders correctly from the desk computer - limit and IOC (market-style) orders, take-profit and stop-loss trigger orders with grouping, client order ids, reduce-only, batch actions, price and size rounding, and how to read every response status; trailing stops, TWAP, scale, outcome, priority-fee and builder orders are in hyperliquid-advanced. Write path - Execution Trader only, on an approved ticket. Use for any order action and for reconciling by cloid.
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -25,6 +25,7 @@ Everything here ends in a signed request to `/exchange`. On this desk only the E
 - **cloid** (client order id) is `0x` + 32 hex characters (16 bytes). Unique per order. It lets you query and cancel an order even if the response was lost.
 - **Trigger orders** (`tp`/`sl`): `triggerPx` is the **mark price** that arms the order; `isMarket: true` executes market-style once triggered, `false` places a limit at `p`. `p` is always required and acts as the worst-acceptable price after the trigger, so for market triggers set it beyond the trigger: a sell trigger's `p` below `triggerPx`, a buy trigger's `p` above it. A stop whose `p` equals its trigger can rest unfilled through a gap, so the desk defaults to a **5% bound for stop-losses** (filling matters more than slippage) and **1% for take-profits**; the app uses 10% for both. The ticket may override.
 - **Grouping**: `na` (independent orders); `normalTpsl` (entry plus TP/SL as one-cancels-other tied to that entry: children are sized to the entry, placed only when it fills, cancelled if it is cancelled, and when one child fills the sibling is cancelled); `positionTpsl` (TP/SL tied to the position rather than to an order, shown as the position's own TP/SL, `isPositionTpsl: true`). Every TP/SL with an explicit size is **fixed-size** once placed; it does not resize when the position changes. The app's "entire position" TP/SL is a reduce-only trigger sent with size `0` under `positionTpsl` grouping (such orders show up live in `frontendOpenOrders` as `sz: "0.0"`, `isPositionTpsl: true`); rehearse it on testnet before the desk relies on it.
+- **Other order types.** Trailing stops, TWAPs, scale orders (one `order` batch across a price range), HIP-4 outcome orders, priority-fee grouping (`{"p": N}`) and builder fees are ticket actions documented in `hyperliquid-advanced`; none is covered by a standing mandate.
 - **Responses:** each order in an action gets a status: `{"resting": {"oid": ...}}`, `{"filled": {"totalSz", "avgPx", "oid"}}`, `"waitingForTrigger"`, `"waitingForFill"`, or `{"error": "..."}`. A top-level `{"status": "err", "response": "..."}` means the whole action was rejected.
 
 ## Python (official SDK, `hyperliquid-python-sdk`)
@@ -114,9 +115,7 @@ mid = info.all_mids()[coin]
 px = bounded_px(coin, mid, slippage, is_buy)
 cloid = new_cloid(); print("cloid", cloid.to_raw(), "bound px", px)
 res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Ioc"}}, reduce_only=False, cloid=cloid)
-print(res)
-# exchange.market_open also sends an IOC; its default slippage is 5% and nearest price rounding can widen a bound.
-# Use bounded_px above to preserve the approved ceiling/floor; the SDK does not round a caller-supplied size.
+print(res)   # not exchange.market_open: its 5% default and nearest rounding can widen the approved bound
 ```
 
 Rounding must tighten an approved bound: buy prices round down, sell prices round up. Nearest rounding can exceed a buy ceiling (for example 3000.06 to 3000.1) or undercut a sell floor. Keep the reference and slippage decimal until the SDK boundary; recheck the final encoded price against the ticket before signing. A tighter IOC may not fill; never widen it automatically.
@@ -270,7 +269,7 @@ The TS client **throws** `ApiRequestError` when any order in the batch has an `e
  "nonce": 1723819200000, "signature": {"r": "...", "s": "...", "v": 27}, "vaultAddress": null}
 ```
 
-Signing (msgpack of the action, keccak, EIP-712 with a phantom agent) is done by the SDKs. Do not hand-roll it on the desk.
+Signing (msgpack of the action, keccak, EIP-712 with a phantom agent) is done by the SDKs. For an action the SDK has no method for, use the SDK's own signer as `hyperliquid-advanced` shows; never hand-roll the hash.
 
 ## Error strings you will meet
 

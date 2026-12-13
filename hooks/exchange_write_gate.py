@@ -15,8 +15,10 @@ but only when every one of these holds; otherwise it asks as before:
   `scripts/standing_mandate.py` reports the mandate in force for the network and
   account of this write;
 - every write found is an order, cancel, modify or leverage call; transfers,
-  withdrawals, agent approvals, raw `/exchange` posts, `getattr` calls and
-  unscanned scripts always ask;
+  withdrawals, agent approvals, trailing stops, TWAPs, outcome actions, raw
+  `/exchange` posts, raw signing helpers, raw action objects, `getattr` calls
+  and unscanned scripts always ask, and so does an order that carries a
+  priority-fee grouping, a builder fee or a HIP-4 outcome asset;
 - the scanned text names exactly one network (testnet or mainnet endpoint or
   SDK constant, comment lines ignored) and it matches the mandate;
 - the scanned text names the mandate's account and no other 0x address;
@@ -73,7 +75,33 @@ WRITE_METHODS = (
     "agentEnableDexAbstraction", "topUpIsolatedOnlyMargin", "reserveRequestWeight", "cDeposit", "cDeposit2",
     "cWithdraw", "borrowLend", "sendToEvmWithData", "userPortfolioMargin", "convertToMultiSigUser",
     "setReferrer", "userOutcome", "claimRewards", "createVault", "vaultDistribute", "vaultModify",
-    "subAccountModify", "hip3LiquidatorTransfer",
+    "subAccountModify", "hip3LiquidatorTransfer", "trailingStop", "gossipPriorityBid", "gossip_priority_bid",
+    "activateOutcomeDeployer", "outcomeDeploy", "authorizeAqav2Role", "validatorL1Stream", "cSignerAction",
+    "cValidatorAction", "evmUserModify", "finalizeEvmContract", "linkStakingUser", "perpDeploy", "spotDeploy",
+    "spotUser", "registerReferrer", "setDisplayName", "stakingLinkDisableTradingUser", "multiSig",
+    "perp_deploy_register_asset", "perp_deploy_set_oracle", "spot_deploy_enable_freeze_privilege",
+    "spot_deploy_enable_quote_token", "spot_deploy_freeze_user", "spot_deploy_genesis",
+    "spot_deploy_register_hyperliquidity", "spot_deploy_register_spot", "spot_deploy_register_token",
+    "spot_deploy_revoke_freeze_privilege", "spot_deploy_set_deployer_trading_fee_share",
+    "spot_deploy_token_action_inner", "spot_deploy_user_genesis", "c_signer_inner", "c_signer_jail_self",
+    "c_signer_unjail_self", "c_validator_change_profile", "c_validator_register", "c_validator_unregister",
+)
+# Every documented /exchange action type, plus the ones the SDKs send. A literal
+# action object with one of these as its `type`, or a WebSocket post of type
+# `action`, is a raw signed action even when no SDK method or URL is in sight.
+ACTION_TYPES = (
+    "order", "cancel", "cancelByCloid", "scheduleCancel", "modify", "batchModify", "updateLeverage",
+    "updateIsolatedMargin", "topUpIsolatedOnlyMargin", "twapOrder", "twapCancel", "trailingStop", "noop",
+    "reserveRequestWeight", "userOutcome", "usdSend", "spotSend", "sendAsset", "agentSendAsset",
+    "sendToEvmWithData", "withdraw3", "usdClassTransfer", "cDeposit", "cDeposit2", "cWithdraw", "tokenDelegate",
+    "vaultTransfer", "hip3LiquidatorTransfer", "approveAgent", "approveBuilderFee", "userDexAbstraction",
+    "agentEnableDexAbstraction", "userSetAbstraction", "agentSetAbstraction", "validatorL1Stream",
+    "authorizeAqav2Role", "claimRewards", "gossipPriorityBid", "subAccountTransfer", "subAccountSpotTransfer",
+    "createSubAccount", "subAccountModify", "borrowLend", "userPortfolioMargin", "multiSig",
+    "convertToMultiSigUser", "setReferrer", "registerReferrer", "createVault", "vaultModify", "vaultDistribute",
+    "perpDeploy", "spotDeploy", "outcomeDeploy", "activateOutcomeDeployer", "CSignerAction", "CValidatorAction",
+    "evmUserModify", "setDisplayName", "linkStakingUser", "stakingLinkDisableTradingUser", "finalizeEvmContract",
+    "spotUser", "action",
 )
 _METHODS = "|".join(WRITE_METHODS)
 # The receiver has to look like an exchange client. Matching every `.order` call
@@ -100,6 +128,23 @@ ENDPOINT_RE = re.compile(
     r"\.xyz(?::\d+)?" + r"/exchange\b|" + r"\}" + r"/exchange\b|" + r"\$\{?\w+\}?[\"']*" + r"/exchange\b|"
     + r"[+(,]\s*[\"'`]" + r"/exchange[\"'`]",
     re.IGNORECASE,
+)
+# Signing an action by hand, or posting one through the SDKs' private or
+# transport-level senders, is a raw write whatever the action is.
+RAW_SIGN_RE = re.compile(
+    r"\b(?:sign_l1_action|sign_user_signed_action|sign_multi_sig_\w+|sign_\w+_action|sign_agent|"
+    r"sign_approve_builder_fee|signL1Action|signL1Inner|signUserSignedAction|signUserSignedInner|"
+    r"signMultiSig\w*|_post_action)\s*\(|\.\s*request\s*\(\s*[\"'`]exchange[\"'`]"
+)
+RAW_ACTION_RE = re.compile(
+    r"""\btype\\?["']?\s*:\s*\\?["'`](""" + "|".join(ACTION_TYPES) + r""")\\?["'`]"""
+)
+# Order options a standing mandate never covers: a priority-fee grouping object
+# (`{"p": rate}`), a builder fee, and a HIP-4 outcome asset (id base 100000000
+# or a `#<encoding>` coin).
+ORDER_OPTION_RE = re.compile(
+    r"""\bgrouping["']?\s*[=:]\s*\{|\bbuilder["']?\s*[=:]\s*(?!None\b|null\b|undefined\b)[^\s,)]|"""
+    r"""\b100_?000_?000\b|["'`]#\d+["'`]"""
 )
 _SCRIPT_EXT = r"py|ts|mts|cts|js|mjs|cjs|sh|bash|zsh"
 SCRIPT_RE = re.compile(
@@ -154,13 +199,19 @@ def find_write(text):
         return match.group(1)
     if ENDPOINT_RE.search(text):
         return "a POST to /exchange"
+    if RAW_SIGN_RE.search(text):
+        return "a raw signed action"
+    action = RAW_ACTION_RE.search(text)
+    if action:
+        return f"a raw {action.group(1)} action"
     return None
 
 
 def all_writes(text):
     """Every write in the text: (SDK method names, any write a mandate cannot cover)."""
     methods = {match.group(1).lower() for match in _sdk_writes(text)}
-    uncoverable = bool(GETATTR_WRITE_RE.search(text) or ENDPOINT_RE.search(text))
+    uncoverable = bool(GETATTR_WRITE_RE.search(text) or ENDPOINT_RE.search(text)
+                       or RAW_SIGN_RE.search(text) or RAW_ACTION_RE.search(text))
     return methods, uncoverable
 
 
@@ -214,13 +265,20 @@ def margin_mode_refusal(code):
     return None
 
 
+def order_option_refusal(code):
+    if ORDER_OPTION_RE.search(code):
+        return "an order with a priority-fee grouping, a builder fee or an outcome asset is outside any standing mandate"
+    return None
+
+
 def mandate_refusal(command, texts, uncoverable, methods):
     """None when a valid standing mandate covers this write; otherwise the reason it does not."""
     desk_root = os.environ.get("HYPERGROK_DESK_ROOT")
     if not desk_root:
         return "no standing mandate checked: HYPERGROK_DESK_ROOT is not set"
     if uncoverable:
-        return "a raw /exchange post, getattr call or unscanned script cannot be checked against a standing mandate"
+        return ("a raw /exchange post, raw signed action, getattr call or unscanned script "
+                "cannot be checked against a standing mandate")
     outside = sorted(methods - MANDATE_METHODS)
     if outside:
         return f"{outside[0]}() is outside any standing mandate and always needs your approval"
@@ -233,7 +291,7 @@ def mandate_refusal(command, texts, uncoverable, methods):
     if len(networks) != 1:
         return "the write does not name exactly one network, so it cannot be matched to a standing mandate"
     network = networks.pop()
-    refusal = construction_refusal(code) or margin_mode_refusal(code)
+    refusal = construction_refusal(code) or margin_mode_refusal(code) or order_option_refusal(code)
     if refusal:
         return refusal
     addresses = {address.lower() for address in ADDRESS_RE.findall(code)}

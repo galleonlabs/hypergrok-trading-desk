@@ -22,7 +22,7 @@ HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take
 ## Try it now, no keys
 
 ```bash
-git clone --depth 1 --branch v1.10.2 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone --depth 1 --branch v1.10.3 https://github.com/galleonlabs/hypergrok-trading-desk.git
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
@@ -37,15 +37,15 @@ A live ETH snapshot from Hyperliquid's public `/info` endpoint: price, funding, 
   <img src="assets/opening-bell.gif" width="800" alt="Recorded output of python3 scripts/opening_bell.py --coin ETH showing a sourced market snapshot with prices, funding and book depth.">
 </p>
 
-Recorded on 17 November 2026 at 12:09 UTC. Run it yourself for current figures.
+Recorded on 13 December 2026 at 17:59 UTC. Run it yourself for current figures.
 
 ## Start
 
 **Grok Bot.** Paste this into your Bot to start from the reviewed release:
 
-> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.2/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.2/SETUP.md for the complete runbook, and finish with its evidence receipt.
+> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.3/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.10.3/SETUP.md for the complete runbook, and finish with its evidence receipt.
 
-Or add the [shared template](https://x.ai/bot/mdEos5JSffq0MWjqCPsCo) (republished 9 December from v1.10.2) and send **Start the desk.** Both read the same tagged instructions.
+Or add the [shared template](https://x.ai/bot/mdEos5JSffq0MWjqCPsCo) (republished 9 December from release 1.10.2) and send **Start the desk.** Both read the same tagged instructions.
 
 The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md) · [template verification](docs/GROK_BOT_TEMPLATE.md)
 
@@ -71,13 +71,13 @@ To inspect the seventeen portable skills before choosing any, append `--list` to
 As portable skills:
 
 ```
-npm exec --package=skills@1.10.0 -- skills add galleonlabs/hypergrok-trading-desk
+npm exec --package=skills@1.10.1 -- skills add galleonlabs/hypergrok-trading-desk
 ```
 
 As an npm resource package:
 
 ```bash
-npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.10.2
+npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.10.3
 python3 node_modules/hypergrok-trading-desk/scripts/desk_doctor.py --offline
 ```
 
@@ -135,6 +135,13 @@ You type `approve HG-20260816-01`. Once the pre-send checks and your runtime's a
 
 ## Trading controls
 
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/controls-mobile.svg">
+    <img src="assets/controls.svg" width="800" alt="Trading controls, what holds on every trade. Approval: by default you approve each ticket by id, after seeing the order. One key: a trade-only API wallet in your secret store; it cannot withdraw. One writer: six roles read, one sends once per approval and reconciles. Sizing: sized on a stressed stop with slippage and fees on both legs. Ceilings: your limits can tighten the desk's caps, never loosen them. Testnet: each new kind of action is rehearsed with play money first. Journal: process and outcome are graded separately.">
+  </picture>
+</p>
+
 - **You approve each trade**, by ticket id, after seeing the exact order. The gate that enforces it sits outside the chat (in Grok Bot, an Auto-review **Ask first** rule), because a Bot that can read an approval could also write one.
 - **A trade-only API wallet** is the only key the desk holds, kept in your runtime's secret store. It can trade; it cannot withdraw.
 - **One writer.** Six roles read; one sends, once per approval, and reconciles by client order id.
@@ -173,6 +180,17 @@ Six read-only Python tools ship with the desk. Each uses only the standard libra
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
 
 Listed on the [HypurrCollective ecosystem map](https://www.hypurr.co/ecosystem-projects/hypergrok), [skills.sh](https://www.skills.sh/galleonlabs/hypergrok-trading-desk), [cursor.directory](https://cursor.directory/plugins/hypergrok) and [botdirectory.ai](https://botdirectory.ai/bots/hypergrok-trading-desk).
+
+## Star history
+
+<p align="center">
+  <a href="https://star-history.com/#galleonlabs/hypergrok-trading-desk&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=galleonlabs/hypergrok-trading-desk&type=Date&theme=dark">
+      <img src="https://api.star-history.com/svg?repos=galleonlabs/hypergrok-trading-desk&type=Date" width="640" alt="Star history chart for galleonlabs/hypergrok-trading-desk">
+    </picture>
+  </a>
+</p>
 
 ## Help and updates
 

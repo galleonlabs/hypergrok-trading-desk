@@ -1,6 +1,6 @@
 {
   "name": "hypergrok-trading-desk",
-  "version": "1.10.2",
+  "version": "1.10.3",
   "description": "HyperGrok instructions, seventeen skills, seven role profiles and read-only Python tools for a user-approved Hyperliquid trading desk.",
   "license": "MIT",
   "author": {
@@ -48,6 +48,8 @@
     "agents/risk-manager.md",
     "agents/strategist.md",
     "agents/trade-reviewer.md",
+    "assets/controls-mobile.svg",
+    "assets/controls.svg",
     "assets/desk-flow-mobile.svg",
     "assets/desk-flow.svg",
     "assets/hero-mobile.svg",

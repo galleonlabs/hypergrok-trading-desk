@@ -27,10 +27,10 @@ jobs:
           fetch-tags: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
-      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
-      - run: npm install -g npm@11.21.1
+      # Trusted publishing needs npm 11.5.1 or later; npm 12 needs Node 22.22.2+ or 24.15+.
+      - run: npm install -g npm@12.2.3
       - name: Read the package identity
         run: |-
           set -euo pipefail

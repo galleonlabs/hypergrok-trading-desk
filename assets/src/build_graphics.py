@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the README's animated SVG graphics from one data model.
 
-Writes assets/hero.svg, assets/hero-mobile.svg, assets/desk-flow.svg and
-assets/desk-flow-mobile.svg. Text is set in subsets of Inter and JetBrains Mono
+Writes assets/hero.svg, assets/hero-mobile.svg, assets/desk-flow.svg,
+assets/desk-flow-mobile.svg, assets/controls.svg and assets/controls-mobile.svg. Text is set in subsets of Inter and JetBrains Mono
 embedded as WOFF2, so every viewer sees the same type. Needs fontTools and
 brotli at build time only; see assets/src/README.md.
 """
@@ -529,6 +529,114 @@ def flow(fonts, mobile):
     return svg(W, H, "One trade, seven stages", desc, doc.style("".join(css)), bg + "".join(parts))
 
 
+# ---------------------------------------------------------------- controls
+
+# The trading controls, in README order. Labels are short enough for one mono column.
+CONTROLS = [
+    ("APPROVAL", "By default you approve each ticket by id, after seeing the order"),
+    ("ONE KEY", "A trade-only API wallet in your secret store. It cannot withdraw"),
+    ("ONE WRITER", "Six roles read. One sends, once per approval, and reconciles"),
+    ("SIZING", "Sized on a stressed stop: slippage and fees on both legs"),
+    ("CEILINGS", "Your limits can tighten the desk's caps, never loosen them"),
+    ("TESTNET", "Each new kind of action is rehearsed with play money first"),
+    ("JOURNAL", "Process and outcome are graded separately"),
+]
+CONTROLS_FOOT = "Perpetual futures can liquidate an account. Controls reduce risk; they do not remove it."
+
+
+def controls(fonts, mobile):
+    """A risk panel: each control is a lit row, scanned in turn on the shared loop."""
+    doc = Doc(fonts)
+    n = len(CONTROLS)
+    slot = LOOP / n
+    css = []
+    parts = []
+    W, pad = (400, 18) if mobile else (800, 28)
+    inner = W - 2 * pad
+    led_x = pad + 18
+    status_w = 0 if mobile else 78
+    label_w = 0 if mobile else 118
+    text_x = led_x + 20 + label_w
+    text_w = W - pad - 16 - status_w - text_x
+
+    parts.append(doc.text(pad, 42, "TRADING CONTROLS", "Inter-700", 14, C["mint"], spacing=2.6))
+    armed = f"{n} / {n} ARMED"
+    if mobile:
+        parts.append(doc.text(pad, 64, "What holds on every trade", "Inter-500", 14, C["mint_dim"]))
+        aw = doc.fonts.width(armed, "Mono-600", 11) + 26
+        parts.append(f'<rect x="{W - pad - aw:.1f}" y="27" width="{aw:.1f}" height="22" rx="11" fill="none" stroke="{C["line_hi"]}"/>'
+                     f'<circle cx="{W - pad - aw + 12:.1f}" cy="38" r="3.5" fill="{C["mint"]}" class="pulse"/>'
+                     + doc.text(W - pad - aw + 20, 42, armed, "Mono-600", 11, C["mint"]))
+        top = 84
+    else:
+        aw = doc.fonts.width(armed, "Mono-600", 12) + 30
+        parts.append(doc.text(W - pad - aw - 14, 42, "What holds on every trade", "Inter-500", 14, C["mint_dim"], anchor="end"))
+        parts.append(f'<rect x="{W - pad - aw:.1f}" y="25" width="{aw:.1f}" height="24" rx="12" fill="none" stroke="{C["line_hi"]}"/>'
+                     f'<circle cx="{W - pad - aw + 13:.1f}" cy="37" r="3.5" fill="{C["mint"]}" class="pulse"/>'
+                     + doc.text(W - pad - aw + 22, 41.5, armed, "Mono-600", 12, C["mint"]))
+        top = 66
+
+    y = top
+    rows = []
+    for i, (label, text) in enumerate(CONTROLS):
+        size = 14.5 if mobile else 15
+        lines = doc.wrap(text, "Inter-500", size, text_w)
+        if mobile:
+            h = 20 + 18 + 20 * len(lines) + 4
+        else:
+            h = max(46, 20 + 20 * len(lines) + 8)
+        rows.append((i, label, lines, y, h, size))
+        y += h + 6
+    panel_h = y - top + 4
+
+    parts.append(f'<rect x="{pad}" y="{top - 6}" width="{inner}" height="{panel_h}" rx="12" fill="{C["bg"]}" stroke="{C["line"]}"/>')
+    for i, label, lines, ry, h, size in rows:
+        a, b = i * slot, (i + 1) * slot
+        css.append(window_keyframes(f"row{i}", [(a, b - 0.1)], ramp=0.2))
+        css.append(f".row{i}{{opacity:0;animation:row{i} {LOOP}s linear infinite}}")
+        parts.append(f'<g class="row{i}"><rect x="{pad + 6}" y="{ry}" width="{inner - 12}" height="{h}" rx="8" '
+                     f'fill="{C["mint"]}" fill-opacity=".07" stroke="{C["mint_dim"]}" stroke-opacity=".55"/></g>')
+        if i:
+            parts.append(f'<path d="M{pad + 14} {ry - 3}H{W - pad - 14}" stroke="{C["line"]}" stroke-dasharray="2 4"/>')
+        if mobile:
+            cy = ry + 21
+            parts.append(f'<circle cx="{led_x}" cy="{cy}" r="9" fill="{C["mint"]}" fill-opacity=".14" class="row{i}"/>'
+                         f'<circle cx="{led_x}" cy="{cy}" r="4" fill="{C["mint"]}"/>')
+            parts.append(doc.text(led_x + 18, cy + 4.5, label, "Mono-600", 12.5, C["bright"], spacing=1.2))
+            st = "ARMED"
+            parts.append(doc.text(W - pad - 16, cy + 4, st, "Mono-600", 10.5, C["mint_dim"], anchor="end", spacing=1.2))
+            for k, line in enumerate(lines):
+                parts.append(doc.text(led_x + 18, ry + 46 + 20 * k, line, "Inter-500", size, C["muted"]))
+        else:
+            first = ry + h / 2 - 10 * (len(lines) - 1) + 5
+            cy = ry + h / 2
+            parts.append(f'<circle cx="{led_x}" cy="{cy}" r="10" fill="{C["mint"]}" fill-opacity=".14" class="row{i}"/>'
+                         f'<circle cx="{led_x}" cy="{cy}" r="4.5" fill="{C["mint"]}"/>')
+            parts.append(doc.text(led_x + 20, cy + 4.5, label, "Mono-600", 13, C["bright"], spacing=1.3))
+            for k, line in enumerate(lines):
+                parts.append(doc.text(text_x, first + 20 * k, line, "Inter-500", size, C["text"]))
+            sx = W - pad - 16 - status_w
+            parts.append(f'<rect x="{sx:.1f}" y="{cy - 11:.1f}" width="{status_w}" height="22" rx="6" fill="none" stroke="{C["line_hi"]}"/>'
+                         + doc.text(sx + status_w / 2, cy + 4, "ARMED", "Mono-600", 11, C["mint_dim"], anchor="middle", spacing=1.4)
+                         + f'<g class="row{i}"><rect x="{sx:.1f}" y="{cy - 11:.1f}" width="{status_w}" height="22" rx="6" fill="{C["mint"]}"/>'
+                         + doc.text(sx + status_w / 2, cy + 4, "ARMED", "Mono-600", 11, C["ink"], anchor="middle", spacing=1.4)
+                         + "</g>")
+
+    foot_y = top + panel_h + 24
+    foot_lines = doc.wrap(CONTROLS_FOOT, "Inter-500", 13.5, inner)
+    for k, line in enumerate(foot_lines):
+        parts.append(doc.text(pad, foot_y + 19 * k, line, "Inter-500", 13.5, C["muted"]))
+    H = round(foot_y + 19 * (len(foot_lines) - 1) + 24)
+
+    css.append("@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}.pulse{animation:pulse 2.4s ease-in-out infinite}")
+    css.append("@media (prefers-reduced-motion:reduce){*{animation:none!important}[class^=row]{opacity:0}}")
+    bg = (f'<defs><radialGradient id="bg" cx="0.1" cy="0" r="0.95"><stop offset="0" stop-color="#123832"/>'
+          f'<stop offset="0.45" stop-color="{C["panel"]}"/><stop offset="1" stop-color="{C["bg"]}"/></radialGradient></defs>'
+          f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="18" fill="url(#bg)" stroke="{C["line"]}"/>')
+    desc = " ".join(f"{label.title()}: {text}." for label, text in CONTROLS) + " " + CONTROLS_FOOT
+    return svg(W, H, "Trading controls: what holds on every trade", desc, doc.style("".join(css)), bg + "".join(parts))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fonts", required=True, help="directory holding the TTF files named in FONT_FILES")
@@ -537,6 +645,7 @@ def main():
     outputs = {
         "hero.svg": hero(fonts, False), "hero-mobile.svg": hero(fonts, True),
         "desk-flow.svg": flow(fonts, False), "desk-flow-mobile.svg": flow(fonts, True),
+        "controls.svg": controls(fonts, False), "controls-mobile.svg": controls(fonts, True),
     }
     for name, content in outputs.items():
         path = ROOT / "assets" / name

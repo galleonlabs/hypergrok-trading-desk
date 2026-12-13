@@ -88,3 +88,9 @@ Not rechecked because they need a signed request or the app: revoked-key send fa
 The [Python SDK 0.24.1 patch](https://github.com/hyperliquid-dex/hyperliquid-python-sdk/compare/0.24.0...0.24.1) applies perp price precision to HIP-3 asset IDs in its slippage helper. A clean install reproduced the expected precision for main perps, spot and HIP-3 in memory. The desk's generated rounding cases ran 6,507 conversions through the installed SDK's wire serializer. No wallet or signed request was used.
 
 The order, TWAP and WebSocket TypeScript examples passed strict NodeNext type checking with @nktkas/hyperliquid 0.33.3, viem 2.58.8 and decimal.js 10.6.0. The pinned skills CLI 1.10.0 listed all seventeen desk skills from the repository.
+
+## Upstream recheck - 2026-12-13
+
+PyPI and npm still list [hyperliquid-python-sdk 0.24.1](https://pypi.org/project/hyperliquid-python-sdk/0.24.1/), [@nktkas/hyperliquid 0.33.3](https://www.npmjs.com/package/@nktkas/hyperliquid/v/0.33.3) and decimal.js 10.6.0 as the latest releases; the Python SDK's only commits since 0.24.1 are copyright updates. The order, TWAP and WebSocket TypeScript examples passed strict NodeNext type checking with [viem 2.58.13](https://www.npmjs.com/package/viem/v/2.58.13), so `hyperliquid-setup` now installs it. The [skills CLI 1.10.1](https://www.npmjs.com/package/skills/v/1.10.1) listed all seventeen desk skills from the repository.
+
+A third-party guide reported that the legacy `userDexAbstraction` info request was removed; a public mainnet read on this date returned HTTP 422 for it and `"default"` for `userAbstraction` on the zero address. The desk reads only `userAbstraction`. `opening_bell.py --coin ETH`, `--find TSLA` and `desk_doctor.py` succeeded against public mainnet `/info`. No key, signing or exchange request was used.

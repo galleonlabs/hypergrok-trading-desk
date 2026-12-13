@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.3 - 2026-12-13
+
++ Update the optional TypeScript install to viem 2.58.13 after the order, TWAP and WebSocket examples passed strict NodeNext type checking against it. The Python SDK 0.24.1, @nktkas/hyperliquid 0.33.3 and decimal.js 10.6.0 pins are still the latest releases. `hyperliquid-setup` 1.0.5, `hypergrok-bootstrap` 1.0.19.
++ Pin the skills installer to 1.10.1, which lists all seventeen desk skills, and publish with npm 12.2.3 on Node 24.
++ Add an animated trading-controls panel and a star history chart to the README, and re-record the Opening Bell from a live run.
+
 ## 1.10.2 - 2026-12-02
 
 + Link npm, the plugin listings and the README to the [HyperGrok product page](https://andrewwilkinson.io/tools/hypergrok/).

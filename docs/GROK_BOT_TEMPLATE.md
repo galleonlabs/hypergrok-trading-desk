@@ -2,6 +2,8 @@
 
 `template/grok-bot.json` is the release contract for the public **HyperGrok Desk Lead** template. It records the exact public profile, source release, avatar, exported bootstrap skill and complete reviewed release inventory. `templateSkillNames` lists the skills carried by the share; `skills` contains all seventeen files and hashes that setup must install and verify.
 
+**Release state - 2026-12-15:** No shared template is published. The 9 December share (`https://x.ai/bot/mdEos5JSffq0MWjqCPsCo`) answered HTTP 404 by 15 December and its publishing Bot is no longer in Andrew's Grok account, the third share in a month lost when its publishing Bot was removed. Grok Bot users install from the [pinned setup prompt](../README.md#start), which reads the same tagged instructions. The manifest is back to `ready-to-publish` and the weekly live check is removed; publish again only deliberately, following the steps below.
+
 **Release state - 2026-12-09:** The 1 December share's publishing Bot was removed in the 2 December fleet cleanup, so a fresh **HyperGrok Desk Lead** Bot was created in Andrew's Grok Bot account and published at a new [public share](https://x.ai/bot/mdEos5JSffq0MWjqCPsCo) from release 1.10.2. Before publishing, the native Context on grok.com showed the manifest description as instructions and exactly one skill, `hypergrok-bootstrap`, with no plugins, memories, routines, files or other shared skills; the account-wide `hypergrok-bootstrap-2` (pinned to 1.10.0) was excluded. The stored skill was read back from the share's skill view in the page, independently of the Bot: its description matches the source exactly, and its body after the rebuilt frontmatter is 9,662 UTF-8 bytes with SHA-256 `7846fa8a19d22c6ebf92f378840fc5405333936a94094bcfb181945fde31f634`, byte-identical to the tagged body. grok.com confirmed **Your Bot was successfully published**, and the logged-out preview then passed `scripts/check_public_template.py --live`. Keep this publishing Bot (hidden, not deleted) so the next release can use **Update template** on the same link. A fresh seven-Bot setup was outside this check.
 
 **Release state - 2026-12-02:** The 1 December share returned HTTP 404 on a fresh anonymous check. Install from the [pinned setup prompt](../README.md#start). The new release awaits a verified native share.
@@ -69,7 +71,7 @@ Verify the published preview directly:
 python3 scripts/check_public_template.py --live
 ```
 
-The scheduled **Public Grok Bot template** workflow repeats that check weekly. A failure is a release incident: re-author the public template from the manifest and rerun the workflow. Do not weaken the manifest to match stale public content.
+Run that check after every publish and whenever the link is advertised. Do not weaken the manifest to match stale public content.
 
 ## Evaluate a clean install
 

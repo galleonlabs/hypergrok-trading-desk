@@ -45,8 +45,6 @@ Recorded on 13 December 2026 at 17:59 UTC. Run it yourself for current figures.
 
 > Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/SETUP.md for the complete runbook, and finish with its evidence receipt.
 
-Or add the [shared template](https://x.ai/bot/mdEos5JSffq0MWjqCPsCo) (republished 9 December from release 1.10.2) and send **Start the desk.** Both read the same tagged instructions.
-
 The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md) · [template verification](docs/GROK_BOT_TEMPLATE.md)
 
 <a id="other-runtimes"></a>**Other runtimes.** The same skills and ticket process, with the roles and controls each tool supports:

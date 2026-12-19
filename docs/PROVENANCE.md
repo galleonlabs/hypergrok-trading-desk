@@ -21,13 +21,13 @@ Opening Bell searches active symbols with one public `allPerpMetas` request. Hyp
 
 ## Fork adaptations - 2026-10-02
 
-The [fork review](FORK_REVIEW.md) records all observed heads and dispositions. Ideas from [thysmans/hypergrok-iterated](https://github.com/thysmans/hypergrok-iterated), [jawndiego/hypergrok-trading-desk](https://github.com/jawndiego/hypergrok-trading-desk) and [shadowslayerai/hypergrok-trading-desk](https://github.com/shadowslayerai/hypergrok-trading-desk) were adapted into original prose; no third-party code, hooks or skill bodies were copied. Existing MIT notices remain intact.
+The [fork review](FORK_REVIEW.md) lists what came from forks and what stayed out. Ideas from [thysmans/hypergrok-iterated](https://github.com/thysmans/hypergrok-iterated), [jawndiego/hypergrok-trading-desk](https://github.com/jawndiego/hypergrok-trading-desk) and shadowslayerai's fork, since removed, were adapted into original prose; no third-party code, hooks or skill bodies were copied. Existing MIT notices remain intact.
 
 Account abstraction and `userRole` response fields, subscription acknowledgements, snapshot fills and fill identifiers were rechecked against the official [info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint) and [WebSocket subscriptions](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions) references on 2026-10-02. Reservations and reconnect readiness are desk controls, not exchange guarantees. No key or signed order was used for this review.
 
 ## Claude Code exchange write gate - 2026-10-12
 
-The idea of a tool-layer confirmation came from [thysmans/hypergrok-iterated](https://github.com/thysmans/hypergrok-iterated/commit/3372e289) (see the [fork review](FORK_REVIEW.md#addendum---2026-10-12)). `hooks/exchange_write_gate.py` is an original stdlib implementation written against the Claude Code [hooks](https://code.claude.com/docs/en/hooks) and [plugin manifest](https://code.claude.com/docs/en/plugins-reference) references: `ask` forces a prompt even in auto mode, and a plugin `hooks` path merges with any default hooks file. Method names come from the SDK calls already documented in `hyperliquid-orders`, `hyperliquid-positions` and `hyperliquid-advanced`. No fork code was copied.
+The idea of a tool-layer confirmation came from [thysmans/hypergrok-iterated](https://github.com/thysmans/hypergrok-iterated/commit/3372e289) (see the [fork review](FORK_REVIEW.md#what-came-from-forks)). `hooks/exchange_write_gate.py` is an original stdlib implementation written against the Claude Code [hooks](https://code.claude.com/docs/en/hooks) and [plugin manifest](https://code.claude.com/docs/en/plugins-reference) references: `ask` forces a prompt even in auto mode, and a plugin `hooks` path merges with any default hooks file. Method names come from the SDK calls already documented in `hyperliquid-orders`, `hyperliquid-positions` and `hyperliquid-advanced`. No fork code was copied.
 
 ## Hyperliquid CLI design review - 2026-10-08
 
@@ -41,7 +41,7 @@ The original research collector and offline replay verifier were designed agains
 
 [Research datasets](RESEARCH_DATASETS.md) distinguishes exchange behavior from local controls: explicit closed UTC ranges, strict data validation, finite page budgets, duplicate conflict handling, saved decoded responses, coverage gaps and offline replay. Hour-bucket funding coverage preserves actual millisecond event times. Historical research can retain a currently delisted market; current metadata is not a historical universe. Complete coverage does not establish source authenticity, exact funding PnL, an unbiased experiment or Risk PASS.
 
-Release 1.6.0 was tagged and published to npm on 2026-10-12 and 1.6.1 on 2026-10-13. Their manifest hashes alone do not prove native skill installation, public template export or marketplace acceptance. [Grok Bot template](GROK_BOT_TEMPLATE.md) records the 1.6.1 publication and native readback on 2026-10-13 separately from earlier releases. Those dated receipts do not establish acceptance of a later release.
+Release 1.6.0 was tagged and published to npm on 2026-10-12 and 1.6.1 on 2026-10-13. Their manifest hashes alone do not prove native skill installation, public template export or marketplace acceptance. The receipts for the 1.6.1 template and the shares around it are in [an earlier version of the template page](https://github.com/galleonlabs/hypergrok-trading-desk/blob/57d4d7b2f6ccd194a451dc2d70620ffe690cce44/docs/GROK_BOT_TEMPLATE.md); they do not establish acceptance of a later release.
 
 ## Hyperliquid compatibility review - 2026-10-25
 

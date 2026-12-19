@@ -164,7 +164,7 @@ class OpeningBellTest(unittest.TestCase):
     def test_failed_reads_are_reported_in_plain_words(self):
         import urllib.error
         from http.client import BadStatusLine, IncompleteRead
-        cases = ((urllib.error.HTTPError("u", 500, "Internal Server Error", None, None), "HTTP 500; it does that for a coin or DEX it does not list"),
+        cases = ((urllib.error.HTTPError("u", 500, "Internal Server Error", None, io.BytesIO()), "HTTP 500; it does that for a coin or DEX it does not list"),
                  (IncompleteRead(b"partial"), "incomplete or invalid HTTP response"),
                  (BadStatusLine("invalid headers"), "incomplete or invalid HTTP response"),
                  (urllib.error.URLError(TimeoutError("timed out")), "timed out; check the connection or raise --timeout"),

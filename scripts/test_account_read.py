@@ -212,6 +212,26 @@ class AccountReadTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             account_read.read_account(read, ADDRESS)
 
+    def test_missing_lists_are_an_error_not_a_smaller_account(self):
+        def account(spot, positions):
+            def read(payload):
+                return {
+                    "perpDexs": [None],
+                    "userAbstraction": "disabled",
+                    "clearinghouseState": {**state("1000"), "assetPositions": positions},
+                    "spotClearinghouseState": spot,
+                    "spotMetaAndAssetCtxs": [{"tokens": [{"name": "USDC", "index": 0}], "universe": []}, []],
+                    "meta": {"universe": [], "collateralToken": 0},
+                }[payload["type"]]
+            return account_read.build_report(account_read.read_account(read, ADDRESS), ADDRESS, "mainnet", "https://example.invalid")
+
+        good = {"balances": [{"coin": "USDC", "token": 0, "total": "5000", "hold": "0", "entryNtl": "0"}]}
+        account(good, [])
+        for spot, positions, field in (({}, [], "spot balances"), ({"balances": None}, [], "spot balances"),
+                                       (good, None, "assetPositions"), (good, {}, "assetPositions")):
+            with self.subTest(spot=spot, positions=positions), self.assertRaisesRegex(ValueError, f"{field} is not a list"):
+                account(spot, positions)
+
     def test_json_rejects_a_missing_or_bad_address_without_a_read(self):
         with patch.object(account_read, "fetch_report", side_effect=AssertionError("unexpected read")):
             for argv in (["--json"], ["--json", "--address", "0x123"]):

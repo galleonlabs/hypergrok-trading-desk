@@ -198,6 +198,13 @@ class MandateTest(unittest.TestCase):
         self.assertEqual((report["verdict"], report["in_force"]), ("suspended", False))
         self.assertTrue(mandate.evaluate(self.root, today=TODAY + dt.timedelta(days=1))["in_force"])
 
+    def test_unreadable_journal_does_not_lift_a_suspension(self):
+        self.write(record(fields()))
+        # A directory in the journal's place cannot be read by any user, root included.
+        os.mkdir(os.path.join(self.root, "journal", "2026-11-16.md"))
+        with self.assertRaises(OSError):
+            mandate.evaluate(self.root, today=TODAY)
+
     def test_other_journal_events_do_not_suspend(self):
         self.write(record(fields()))
         with open(os.path.join(self.root, "journal", "2026-11-16.md"), "w", encoding="utf-8") as handle:

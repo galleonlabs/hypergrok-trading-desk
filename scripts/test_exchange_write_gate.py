@@ -335,19 +335,29 @@ class ExchangeWriteGateTest(unittest.TestCase):
         with open(os.path.join(ROOT, manifest["hooks"]), encoding="utf-8") as handle:
             config = json.load(handle)
         (entry,) = config["hooks"]["PreToolUse"]
-        self.assertEqual(entry["matcher"], "Bash|Write|Edit|MultiEdit")
+        self.assertEqual(entry["matcher"], "Bash|PowerShell|Write|Edit|MultiEdit")
         (hook,) = entry["hooks"]
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/exchange_write_gate.py", hook["command"])
+        # Without python3, or past the timeout, the call is blocked instead of let through.
+        self.assertEqual(hook["onFailure"], "block")
 
-    @unittest.skipIf(os.name == "nt", "the registered command is a POSIX shell line")
-    def test_registered_command_asks_when_python_is_missing(self):
-        with open(os.path.join(ROOT, "hooks", "exchange-write-gate.json"), encoding="utf-8") as handle:
-            command = json.load(handle)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        with tempfile.TemporaryDirectory() as empty:
-            done = subprocess.run(["/bin/sh", "-c", command], input="{}", capture_output=True, text=True,
-                                  env={"PATH": empty, "CLAUDE_PLUGIN_ROOT": ROOT}, timeout=30)
-        self.assertEqual(done.returncode, 0)
-        self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
+    def test_powershell_commands_are_read_like_bash(self):
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, "tickets"))
+            with open(os.path.join(root, "tickets", "send.py"), "w", encoding="utf-8") as handle:
+                handle.write('exchange.order("ETH", True, 0.1, 3000, {"limit": {"tif": "Gtc"}})\n')
+            for command in (
+                "python tickets\\send.py",
+                "Set-Location tickets; python send.py",
+                "Invoke-RestMethod -Method Post -Uri https://api.hyperliquid.xyz/exchange -InFile signed.json",
+            ):
+                with self.subTest(command=command):
+                    self.assertAsks({**bash(command, cwd=root), "tool_name": "PowerShell"})
+            for command in ("Add-Content trading-desk\\desk.md '- max leverage: 10x'", "Copy-Item new.md desk.md"):
+                with self.subTest(command=command):
+                    decision = gate.decide({**bash(command, cwd=root), "tool_name": "PowerShell"})
+                    self.assertIn("desk.md", decision["hookSpecificOutput"]["permissionDecisionReason"])
+            self.assertIsNone(gate.decide({**bash("Get-Content desk.md", cwd=root), "tool_name": "PowerShell"}))
 
 
 def mandate_record(network="testnet", **overrides):

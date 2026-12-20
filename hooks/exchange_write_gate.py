@@ -151,7 +151,7 @@ _SCRIPT_EXT = r"py|ts|mts|cts|js|mjs|cjs|sh|bash|zsh"
 QUOTED_SCRIPT_RE = re.compile(rf"""["']([^"'\n]+\.(?:{_SCRIPT_EXT}))["']""", re.IGNORECASE)
 BARE_SCRIPT_RE = re.compile(rf"""(?<![\w./~\\-])((?:[\w./~-]|\\[^\w\n])+\.(?:{_SCRIPT_EXT}))\b""", re.IGNORECASE)
 CD_RE = re.compile(
-    r"""(?:^|&&|\|\||[;\n({"'])\s*cd\s+("[^"\n]+"|'[^'\n]+'|~?[^\s;&|)"']+)"""
+    r"""(?:^|&&|\|\||[;\n({"'])\s*(?:cd|(?i:set-location|push-location))\s+("[^"\n]+"|'[^'\n]+'|~?[^\s;&|)"']+)"""
 )
 KEY_RE = re.compile(r"0x[0-9a-fA-F]{64}")
 # Writes a standing mandate may cover. Everything else in WRITE_METHODS asks.
@@ -172,8 +172,10 @@ TICKET_RE = re.compile(r"\b(HG-\d{8}-\d{2})(?:-[A-Z]+)?\b")
 DESK_RECORD_WRITE_RE = re.compile(
     r">>?\|?\s*(?:\"[^\"\n]*|'[^'\n]*|(?:\\.|[^\s&|;'\"\\])*)(?i:desk\.md)|\btee\b|"
     r"\bg?sed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)|\bperl\b[^|;&\n]*\s-[a-zA-Z0-9]*i|"
+    r"\b(?i:(?:set|add|clear)-content|out-file|(?:copy|move|remove|rename|new)-item)\b|"
     r"\b(?:mv|cp|rm|truncate|ln|dd|install|rsync)\s|open\s*\(|write_text|writeFile|appendFile|os\.replace|os\.rename|shutil\."
 )
+SHELL_TOOLS = ("Bash", "PowerShell")
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit")
 MAX_SCRIPT_BYTES = 2_000_000
 MAX_SCRIPTS = 32
@@ -438,11 +440,14 @@ def decide(event):
                 "Only you write, widen or renew a mandate; approve only if you are making this change yourself."
             )
         return None
-    if tool != "Bash":
+    if tool not in SHELL_TOOLS:
         return None
     command = (event.get("tool_input") or {}).get("command")
     if not isinstance(command, str) or not command:
         return None
+    if tool == "PowerShell":
+        # A backslash separates folders there and never escapes.
+        command = command.replace("\\", "/")
     if "desk.md" in command.lower() and DESK_RECORD_WRITE_RE.search(command):
         return ask(
             "HyperGrok: this command may change desk.md, which holds any standing mandate. "
@@ -497,7 +502,7 @@ def main():
         decision = ask(
             "HyperGrok: the exchange write gate could not check this call. Approve only if it is not an "
             "exchange write or a change to desk.md, or it is the single send for a ticket you approved by id."
-        ) if event.get("tool_name") in ("Bash", *EDIT_TOOLS) else None
+        ) if event.get("tool_name") in (*SHELL_TOOLS, *EDIT_TOOLS) else None
     if decision:
         print(json.dumps(decision))
     return 0

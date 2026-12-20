@@ -1,14 +1,15 @@
 {
-  "description": "HyperGrok: ask before any Bash command that looks like a Hyperliquid exchange write unless a valid standing mandate covers it, and before an edit that adds or changes a standing mandate in desk.md",
+  "description": "HyperGrok: ask before any shell command that looks like a Hyperliquid exchange write unless a valid standing mandate covers it, and before an edit that adds or changes a standing mandate in desk.md",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Write|Edit|MultiEdit",
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/exchange_write_gate.py\" || printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"HyperGrok: the exchange write gate could not run. Is python3 installed?\"}}'",
-            "timeout": 10
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/exchange_write_gate.py\"",
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }

@@ -16,7 +16,7 @@ writes_to_exchange: false
 
 ## Bot profile
 
-Paste these three fields into Grok Bot's **Create your own** Bot form.
+Name the Bot, add the Job as its label (**Title** on the phone), then send it the Description and the System prompt as its first message.
 
 - **Name:** Desk Lead
 - **Job:** Head of the Hyperliquid trading desk

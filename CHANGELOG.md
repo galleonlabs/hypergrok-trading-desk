@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.11.1 - 2026-12-20
+
++ The protection check no longer counts a stop that is waiting on an unfilled entry. Hyperliquid lists it like a live stop but places it only when the entry fills in full, so a part-filled entry could be reported as protected when it was not. A partial fill on a resting order now goes to the unprotected-position playbook.
++ One rule for standing approvals, repeated everywhere: they may cover reduce-only protection and cancelling orders left behind by a closed position, on any network, and never a send that can open or increase exposure.
++ Describe Grok Bot's Auto-review rule as what it is: a model decides whether an action matches, so it is a strong prompt and not a hard block. The hard limits are the API wallet's permissions and the size of the account it trades.
++ Grok Bot setup works with the current app, where personal Bots have a name and a label but no description field. The Description now travels with the System prompt in the first message.
++ Price and stop watches use `bbo` and `activeAssetCtx`. On mainnet the `l2Book` and `allMids` streams arrived about every 18 and 12 seconds.
++ Correct liquidation above 100,000 USDC, `leverage.rawUsd`, `webData3`, the unknown-`dex` response, outcome and priority fees, and the TWAP trigger fields. Add the fast-cancel flag, three actions and one read the reference left out, and repair five reference tables that GitHub cut short.
++ `opening_bell.py` and `stop_cost.py` read each depth band from the finest book page that reaches it. The readers treat an unreadable journal or a malformed account reply as an error instead of an empty result.
++ The Claude Code exchange write gate catches more write shapes, covers PowerShell, and blocks the command if the gate itself cannot run (Claude Code 2.1.295 or later).
++ The checks and tests pass on the Python 3.9 that macOS ships, and CI runs on pull requests again.
++ Follow the rename of Cursor to the Grok Build app, with the documented way to load the desk there.
++ Skills: `hyperliquid-positions` 1.2.3, `hyperliquid-websocket` 1.1.1, `hyperliquid-api-reference` 1.1.1, `hyperliquid-advanced` 1.2.1, `hyperliquid-market-data` 1.4.1, `desk-operating-model` 1.3.1, `desk-risk-limits` 1.2.2, `desk-execution-protocol` 1.3.1, `desk-monitoring` 1.2.1, `desk-incident-response` 1.2.3, `desk-post-trade-review` 1.1.2, `desk-strategy-lab` 1.3.1, `hypergrok-bootstrap` 1.0.21. See [Recheck - 2026-12-20](docs/PROVENANCE.md#recheck---2026-12-20).
+
 ## 1.11.0 - 2026-12-13
 
 + Cover every documented Hyperliquid action, info request and WebSocket subscription. Trailing stops, TWAPs, scale orders, HIP-4 outcome trading (orders plus split, merge and negate), priority-fee orders, builder-fee orders and rate-limit purchases for the desk's own account are ticket actions with Risk PASS, approval by id, one send and reconciliation. Withdrawals, sends, transfers between balances, sub-accounts, vaults, staking, lending, HIP-3 backstops, account modes, key and builder approvals, referral and profile changes are guided procedures: the desk prepares and explains them, and you perform them in the app or with your own main wallet. A standing mandate covers none of the new ticket actions.

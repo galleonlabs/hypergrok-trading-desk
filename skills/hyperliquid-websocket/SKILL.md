@@ -3,7 +3,7 @@ name: hyperliquid-websocket
 description: Subscribe to every documented Hyperliquid WebSocket feed from the desk computer - compressed asset contexts and diff books, order book, trades, candles, best bid/offer, outcome updates, and per-account fills, orders, events, balances and TWAPs - with raw JSON, Python SDK and TypeScript examples, plus how to run a supervised watch that logs to a file and alerts. Read-only. Use for monitoring, fill notifications and any watch that polling would make expensive.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -25,8 +25,8 @@ Every documented subscription:
 | Perp contexts, every dex | `{"type":"pac"}` | compressed `[[dex, [ctx per universe index]]]`, first dex `""`; later messages carry only changed fields, `{}` if none |
 | Spot and outcome contexts | `{"type":"sac"}` | compressed `{coin: ctx}` diffs |
 | Diff book | `{"type":"l2","c":"ETH"}` (optional `s` sig figs, `m` mantissa) | `{"s": book}` snapshot, then `{"u": diff}` or compressed `{"c": diff}` with `r` (indexes to remove) and `l` (levels to add or replace by price); diffs carry no order counts |
-| Mids (deprecated, use `fastAssetCtxs`) | `{"type":"allMids"}` (optional `"dex"`) | `{"mids": {"BTC": "97123.5", ...}}` |
-| Order book | `{"type":"l2Book","coin":"ETH"}` (optional `nSigFigs`, `mantissa`; undocumented `fast: true` returned 5 levels on 2026-12-13) | `{"coin","time","levels":[bids,asks]}`, up to 20 levels a side, pushed on each block at least 0.5 s after the last push |
+| Mids (deprecated, use `fastAssetCtxs`) | `{"type":"allMids"}` (optional `"dex"`) | `{"mids": {"BTC": "97123.5", ...}}`, about every 12 s on mainnet on 2026-12-20 |
+| Order book | `{"type":"l2Book","coin":"ETH"}` (optional `nSigFigs`, `mantissa`; undocumented `fast: true` returned 5 levels on 2026-12-13) | `{"coin","time","levels":[bids,asks]}`, up to 20 levels a side. The docs say pushes are at least 0.5 s apart; on 2026-12-20 mainnet sent one about every 18 s |
 | Trades | `{"type":"trades","coin":"ETH"}` | array of `{coin, side, px, sz, time, hash, tid, users}` |
 | Candles | `{"type":"candle","coin":"ETH","interval":"1m"}` | `{t,T,s,i,o,c,h,l,v,n}` updated in place until the bar closes |
 | Best bid/offer | `{"type":"bbo","coin":"ETH"}` | `{"coin","time","bbo":[bid, ask]}` |
@@ -42,8 +42,10 @@ Every documented subscription:
 | Balances | `{"type":"spotState","user":"0x..."}` (optional `isPortfolioMargin`) / `{"type":"allDexsClearinghouseState","user":"0x..."}` | spot and outcome balances / every dex's clearinghouse state |
 | Notifications | `{"type":"notification","user":"0x..."}` | `{notification: string}` |
 | Outcome changes | `{"type":"outcomeMetaUpdates"}` | `outcomeCreated`, `outcomeSettled`, `questionUpdated`, `questionSettled` |
-| Frontend snapshot | `{"type":"webData3","user":"0x..."}` | positions, orders and context in one stream (heavy) |
+| Frontend snapshot | `{"type":"webData3","user":"0x..."}` | account flags, vault equity and perps at their open-interest cap; no positions or orders. Use `clearinghouseState`, `openOrders` and `activeAssetCtx` |
 | All-dex contexts (deprecated, use `pac`) | `{"type":"allDexsAssetCtxs"}` | uncompressed contexts for every dex |
+
+For a price or stop watch, subscribe to `bbo` (sent on change) or `activeAssetCtx` (about once a second). Use `l2` when you need the book itself, and check the age of every `l2Book` or `allMids` message before acting on it.
 
 Compressed payloads are base64 of a raw DEFLATE stream with no zlib or gzip header: Python `json.loads(zlib.decompress(base64.b64decode(data), wbits=-15))`, browsers `new DecompressionStream("deflate-raw")`. `fastAssetCtxs`, `pac` and `sac` deliver the compressed string as `data`; `l2` puts it under `c`. Apply an `l2` diff by removing the levels at the indexes in `r` from the previous book first, then adding or replacing the levels in `l`. Rebuild from a fresh snapshot after any gap.
 
@@ -71,8 +73,8 @@ def on_msg(msg):
             print(f"FILL {f['coin']} {f['side']} {f['sz']} @ {f['px']} fee {f['fee']} oid {f['oid']} cloid {f.get('cloid')}", flush=True)
 
 info = Info(BASE)                                   # skip_ws=False starts the socket thread
-info.subscribe({"type": "allMids"}, on_msg)
-info.subscribe({"type": "l2Book", "coin": "ETH"}, on_msg)
+info.subscribe({"type": "activeAssetCtx", "coin": "ETH"}, on_msg)
+info.subscribe({"type": "bbo", "coin": "ETH"}, on_msg)
 if ADDR:
     info.subscribe({"type": "userFills", "user": ADDR}, on_msg)
     info.subscribe({"type": "orderUpdates", "user": ADDR}, on_msg)   # one orderUpdates/userEvents subscription per Info
@@ -82,7 +84,7 @@ while True:
     time.sleep(60)
 ```
 
-The SDK's manager pings for you but does **not** reconnect on drop; run it under a supervisor (see below) and treat a silent log as a dead watch. It also only routes these subscription types to your callback: `allMids`, `l2Book`, `trades`, `candle`, `bbo`, `userEvents`, `userFills`, `orderUpdates`, `userFundings`, `userNonFundingLedgerUpdates`, `activeAssetCtx`, `activeAssetData`. Every other type in the table is acknowledged by the server but silently dropped by the Python SDK; use the raw socket or the TypeScript client. The TypeScript `SubscriptionClient` 0.33.3 covers the table except `l2`, `pac` and `sac`, which need the raw socket. The SDK routes one more type, `webData2`, but do not subscribe to it: the live server rejects that frame on mainnet and testnet with `{"channel":"error"}` and the watch never starts. `webData2` survives only as an `/info` request; the frontend snapshot stream is `webData3`, which SDK 0.24.1 cannot route at all.
+The SDK's manager pings for you but does **not** reconnect on drop; run it under a supervisor (see below) and treat a silent log as a dead watch. It also only routes these subscription types to your callback: `allMids`, `l2Book`, `trades`, `candle`, `bbo`, `userEvents`, `userFills`, `orderUpdates`, `userFundings`, `userNonFundingLedgerUpdates`, `activeAssetCtx`, `activeAssetData`. Every other type in the table is acknowledged by the server but silently dropped by the Python SDK; use the raw socket or the TypeScript client. The TypeScript `SubscriptionClient` 0.33.3 covers the table except `l2`, `pac` and `sac`, which need the raw socket. The SDK routes one more type, `webData2`, but do not subscribe to it: the live server rejects that frame on mainnet and testnet with `{"channel":"error"}` and the watch never starts. `webData2` survives only as an `/info` request. Its replacement, `webData3`, carries no positions or orders, and SDK 0.24.1 cannot route it.
 
 Run in the background from the desk computer:
 
@@ -103,8 +105,8 @@ const transport = new WebSocketTransport({ isTestnet });     // auto-reconnect a
 const subs = new SubscriptionClient({ transport });
 const user = process.env.HYPERLIQUID_ACCOUNT_ADDRESS as `0x${string}`;
 
-await subs.allMids((d) => console.log("mids", d.mids.ETH));
-await subs.l2Book({ coin: "ETH" }, (d) => console.log("book", d.levels[0][0], d.levels[1][0]));
+await subs.activeAssetCtx({ coin: "ETH" }, (d) => console.log("mark", d.ctx.markPx));
+await subs.bbo({ coin: "ETH" }, (d) => console.log("bbo", d.bbo[0], d.bbo[1]));
 await subs.userFills({ user }, (d) => { if (!d.isSnapshot) console.log("fills", d.fills); });
 const s = await subs.orderUpdates({ user }, (u) => console.log("orders", u), { onError: (e) => console.error(e) });
 // await s.unsubscribe(); transport.close();
@@ -127,7 +129,7 @@ For a public price/book watch, refresh that market's snapshot and reset its cond
 ## Raw (websocat or any client)
 
 ```bash
-websocat wss://api.hyperliquid-testnet.xyz/ws <<'EOF'
+websocat -n wss://api.hyperliquid-testnet.xyz/ws <<'EOF'
 {"method":"subscribe","subscription":{"type":"allMids"}}
 EOF
 ```

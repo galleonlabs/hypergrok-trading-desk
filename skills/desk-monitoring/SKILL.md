@@ -3,7 +3,7 @@ name: desk-monitoring
 description: How the desk watches markets and the account between trades using Grok Bot routines and WebSocket or polling watches - the desk brief, book checks, funding and price watches, alert conditions and what a watch may and may not do. Use when the user asks for briefings, alerts, "watch X" or scheduled checks.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: Galleon Labs
   category: desk
 ---
@@ -37,7 +37,7 @@ markets (Market Analyst, allMids + metaAndAssetCtxs 06:58 UTC):
   BTC 97,120 (+0.8% 24h) | funding 0.0010%/h | OI $4.1B
   ETH 3,004 (+0.2%) | funding 0.0012%/h | OI $1.2B
   SOL 151.2 (-1.1%) | funding -0.0004%/h | OI $610M
-book (Risk Manager, clearinghouseState 06:59 UTC): 1 position, ETH long 0.4827 @ 3,000, uPnL +$1.9, margin ratio 4.6%, stop resting 2,900; open risk 0.5%; day PnL 0.0%
+book (Risk Manager, clearinghouseState 06:59 UTC): 1 position, ETH long 0.4827 @ 3,000, uPnL +$1.9, margin ratio 0.3%, stop resting 2,900; open risk 0.5%; day PnL 0.0%
 research (Research Analyst): ETH client release scheduled 2026-08-19 [link]; nothing breaking on held markets
 open items: HG-20260816-01 live; pending tickets: none
 ```
@@ -55,17 +55,17 @@ Post changed conditions, failures, stale reads, missing data and gaps with their
 A watch is a condition plus an alert. Two ways to run one on the desk computer:
 
 - **Polling** with `/info` calls on a short loop from a script under `/workspace/trading-desk/watch/` (respect rate limits: `/info` requests carry weight; a poll every 5-15 seconds per market is plenty for a desk).
-- **WebSocket** subscriptions (`allMids`, `l2Book`, `trades`, `candle`, `userFills`, `orderUpdates`, `userEvents`) per `hyperliquid-websocket`. Better for fills and order updates. Keep the process supervised (a routine can restart it) and log to a file.
+- **WebSocket** subscriptions (`bbo`, `activeAssetCtx`, `trades`, `candle`, `userFills`, `orderUpdates`, `userEvents`) per `hyperliquid-websocket`. Better for fills and order updates. Keep the process supervised (a routine can restart it) and log to a file.
 
 Common watch conditions:
 
 | Watch | Data | Alert to |
 | --- | --- | --- |
-| Price crosses a level | `allMids` or `candle` | user, Desk Lead |
+| Price crosses a level | `bbo` or `activeAssetCtx`; the `allMids` and `l2Book` streams can lag by 10 seconds or more (`hyperliquid-websocket`) | user, Desk Lead |
 | Funding flips sign or exceeds a threshold | `metaAndAssetCtxs` `funding` / `predictedFundings` | user, Desk Lead |
 | Order filled or cancelled | `orderUpdates`, `userFills` | Execution Trader, Trade Reviewer |
 | Margin ratio above X or liquidation distance below Y | `clearinghouseState` | user, Risk Manager, Desk Lead |
-| Position without a resting stop | `clearinghouseState` + `frontendOpenOrders` | Risk Manager, Desk Lead (incident) |
+| Position without a resting stop | `clearinghouseState` + `frontendOpenOrders`, leaving out stops still waiting on an unfilled entry | Risk Manager, Desk Lead (incident) |
 | Daily loss stop approached (80%) or hit | `clearinghouseState` vs start-of-day equity | user, Risk Manager |
 | Exchange unreachable for more than N minutes | any `/info` call failing | Desk Lead |
 

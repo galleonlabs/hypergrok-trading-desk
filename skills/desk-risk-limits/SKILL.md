@@ -3,7 +3,7 @@ name: desk-risk-limits
 description: How the Risk Manager writes the desk's risk limits with the user, sizes every proposed trade from live account state and Hyperliquid's real constraints, checks the book, and issues a PASS or REJECT with exact ticket fields. Use for setting up or changing limits, sizing any trade, and answering "how's the book".
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: desk
 ---
@@ -23,9 +23,9 @@ These are the maximum settings a limits file may hold, not recommended risk leve
 | max leverage on any market | 20x, and never above the exchange or tier max |
 | daily loss stop | -10% of start-of-day equity |
 | exchange-resting stop on every entry | mandatory |
-| standing approval for a mainnet send that can open or increase exposure | never; only a valid standing mandate (section 5) replaces approval by id |
+| standing approval for a send that can open or increase exposure, on any network | never; only a valid standing mandate (section 5) replaces approval by id |
 
-The one send a standing approval may cover on any network is **reduce-only protection**: placing or resizing a stop for a position that has none. It can only ever reduce exposure, and the alternative is an unprotected position waiting on a human. Without a valid standing mandate, entries, adds, leverage increases and anything that can open or grow a position need approval by id, on every network.
+A standing approval in `desk.md` may cover two things, on any network: **reduce-only protection**, which is placing or resizing a stop for a position that has none, and cancelling orders left behind by a closed position. Neither can open or grow a position, and the alternative to the first is an unprotected position waiting on a human. Without a valid standing mandate, entries, adds, leverage increases and anything that can open or grow a position need approval by id, on every network.
 
 The user's limits file may only be **stricter** than these. A file that sets a value looser than a ceiling is not applied: the Risk Manager REJECTs with `gate failed: limits file exceeds desk ceiling <name>`, keeps enforcing the ceiling, and asks the user for a value inside it. The Risk Manager never picks that value for them, and no Bot may raise a ceiling.
 
@@ -38,7 +38,7 @@ Interview the user, one question at a time, then write `/workspace/trading-desk/
 
 - network: testnet            # testnet | mainnet
 - account: 0xabc...def        # the account the API wallet acts for
-- equity basis: accountValue from clearinghouseState (cross margin summary), read live
+- equity basis: marginSummary.accountValue from clearinghouseState, read live
 - max risk per trade: 0.5% of equity      # loss if the stop is hit
 - max total open risk: 2% of equity       # positions plus reserved risk for pending entries
 - max leverage per market: 3x             # never above the exchange max, and never above this
@@ -133,7 +133,7 @@ From `clearinghouseState`, `openOrders`/`frontendOpenOrders`, `metaAndAssetCtxs`
 - equity, free margin, `crossMaintenanceMarginUsed`, margin ratio (`crossMaintenanceMarginUsed / crossMarginSummary.accountValue`), and the distance from mark to `liquidationPx` per position in percent
 - positions: coin, side, size, entry, mark, unrealised PnL, leverage and mode, margin used
 - open risk to stop per position, pending risk and margin by ticket, and the combined risk versus limits
-- protection: for each position, is there a reduce-only stop resting on the exchange (trigger order, `reduceOnly: true`, correct side, and either size at least the position size or a position-tied stop with `sz: 0.0` and `isPositionTpsl: true`, which closes the whole position)? If not: **unprotected**, flagged as an incident to the Desk Lead
+- protection: for each position, is there a reduce-only stop resting on the exchange (trigger order, `reduceOnly: true`, correct side, `oid` not listed in another open order's `children`, and either size at least the position size or a position-tied stop with `sz: 0.0` and `isPositionTpsl: true`, which closes the whole position)? If not: **unprotected**, flagged as an incident to the Desk Lead
 - open orders that no longer belong to a position (orphans)
 - day PnL versus the daily loss stop
 - funding paid so far today from `userFunding` when relevant

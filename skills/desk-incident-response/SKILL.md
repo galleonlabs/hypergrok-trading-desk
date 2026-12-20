@@ -3,7 +3,7 @@ name: desk-incident-response
 description: What the desk does when something goes wrong on Hyperliquid - unknown send results, unexpected fills or positions, unprotected positions, stuck or orphaned orders, API outages, rate limiting, and suspected API wallet compromise. Contain first, reconcile from the exchange record, act only through approved tickets, then review. Use the moment anything does not match the ticket.
 license: MIT
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   author: Galleon Labs
   category: desk
 ---
@@ -37,7 +37,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 
 - Rejection string in the response (`error`): quote it, map it via `hyperliquid-api-reference` (price precision, minimum notional, insufficient margin, reduce-only would increase position, invalid tif...). Fix is a new ticket, not a tweak-and-resend.
 - Partial fill on an IOC: the unfilled remainder is gone and the position is smaller than the ticket. Any `normalTpsl` children were **never placed** (children appear only when the parent fills fully, or is partially filled and then margin-cancelled), so the filled part is unprotected: report the actual size and get a stop for that size placed at priority (playbook D).
-- Partial fill on a resting order: normal; reconciliation continues.
+- For a partial fill on a resting order, the attached stop is inactive while the entry rests. Check for a separate active stop covering the filled size. If the fill is unprotected, follow playbook D. Manually cancelling the remainder cancels the attached orders too.
 
 ### C. Position does not match expectation (too big, wrong side, unexpected market)
 
@@ -61,7 +61,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 ### F. Exchange unreachable, rate limited, or degraded
 
 - `/info` failing or slow: mark the desk **blind**; no new tickets; watches log the outage; check `https://api.hyperliquid.xyz/info` with a tiny `allMids` call every minute; report when back.
-- HTTP 429: back off (respect the response), reduce polling, prefer WebSocket for continuous data. Read `userRateLimit` for the account's remaining budget.
+- HTTP 429: back off (respect the response), reduce polling, prefer WebSocket for continuous data. This is the per-IP limit, so wait for the minute to roll over; `userRateLimit` reports a different budget, for actions.
 - Blind with open positions: the user is told plainly that stops resting **on the exchange** still work while the desk cannot see; that is why stops are mandatory.
 - Connectivity returning is only the start of recovery. Follow `hyperliquid-websocket`'s gap/restart procedure: restore account and detailed order snapshots, recover overlapping fills, reconcile reservations and protection, then let Risk recheck capacity before new risk resumes. A successful public price read or a restarted process cannot lift the account pause. Protection and exits still use verified live state and the normal approval gates.
 

@@ -3,7 +3,7 @@ name: desk-execution-protocol
 description: The Execution Trader's procedure for turning an approved ticket into one Hyperliquid action and reconciling it - the pre-send checklist, order construction rules, single-send discipline, unknown-result handling, the execution report, the other ticket actions (TWAP, trailing stop, scale, outcome split and merge, margin top-ups, priority and builder fees) and the guided procedures the user performs. Use before and after every send, cancel, modify, leverage change or close.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   author: Galleon Labs
   category: desk
 ---
@@ -64,7 +64,7 @@ Update the risk reservation with those same facts. A resting remainder or unknow
 
 ## Cancels, modifies, leverage, closes and other ticket actions
 
-Each is its own ticket (suffix `-B`, `-C`...) with its own PASS and approval by id, unless the user has written a standing approval into `desk.md` for that exact class of action on that network, or the action is inside a valid standing mandate. A mandate covers cancels, modifies, closes and setting a market's leverage to what the ticket needs; it never covers a margin-mode change the ticket does not need, an isolated-margin top-up, a dead-man's switch, a TWAP, a trailing stop, a scale order, an outcome order or split, merge or negate, a priority-fee or builder-fee order, or a rate-limit purchase.
+Each is its own ticket (suffix `-B`, `-C`...) with its own PASS and approval by id, unless a standing approval in `desk.md` covers it (reduce-only protection or orphan clean-up, nothing else), or the action is inside a valid standing mandate. A mandate covers cancels, modifies, closes and setting a market's leverage to what the ticket needs; it never covers a margin-mode change the ticket does not need, an isolated-margin top-up, a dead-man's switch, a TWAP, a trailing stop, a scale order, an outcome order or split, merge or negate, a priority-fee or builder-fee order, or a rate-limit purchase.
 
 - **Cancel:** by cloid where you have it, else by oid from `openOrders`. Confirm removal from `openOrders`.
 - **Modify:** Hyperliquid's `modify`/`batchModify` cancels a resting limit order and places the replacement in one action (new oid, fresh cloid); the replacement must itself rest (`Alo`, or a non-executable `Gtc`). Stops and take-profits cannot be modified: place the new trigger order, confirm it is resting, then cancel the old one, so the position is never unprotected.

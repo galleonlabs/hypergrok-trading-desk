@@ -3,7 +3,7 @@ name: hyperliquid-market-data
 description: Read live Hyperliquid market data from the desk computer with curl or the Python SDK - mid, mark and oracle prices, order book depth, funding (current, predicted, historical), open interest, volume, candles, perp and spot metadata, margin tiers, HIP-4 outcome markets, market categories, HIP-3 dex limits, lending reserves, and how to save datasets for the strategy lab. Read-only, no key. Use for any market brief, depth read, funding question or data pull.
 license: MIT
 metadata:
-  version: "1.4.0"
+  version: "1.4.1"
   author: Galleon Labs
   category: hyperliquid
   network-default: mainnet-for-reads
@@ -160,7 +160,7 @@ Spot pairs are named `PURR/USDC` or `@<index>` on the API (the app shows `HYPE/U
 
 ## HIP-3 builder perps
 
-Other perp dexs exist beside the main one: `hl '{"type":"perpDexs"}'` lists them (the first entry is `null`, the main dex); coins are named `dex:COIN`, and `meta`, `metaAndAssetCtxs`, `allMids`, `clearinghouseState` accept `"dex": "<name>"`. An unknown dex name returns HTTP 500. The desk uses the default dex unless the user says otherwise.
+Other perp dexs exist beside the main one: `hl '{"type":"perpDexs"}'` lists them (the first entry is `null`, the main dex); coins are named `dex:COIN`, and `meta`, `metaAndAssetCtxs`, `allMids`, `clearinghouseState` accept `"dex": "<name>"`. An unknown dex name returns HTTP 500, except from `allMids`, which returns `null` with HTTP 200, so a typo looks like an empty read. The desk uses the default dex unless the user says otherwise.
 
 Per-dex state: `{"type":"perpDexStatus","dex":"xyz"}` gives `totalNetDeposit` (`""` is the main dex); `{"type":"perpDexLimits","dex":"xyz"}` gives the open-interest caps and `coinToOiCap` per market; `perpsAtOpenInterestCap` lists markets at their cap, where orders that add open interest are rejected.
 
@@ -173,7 +173,8 @@ Per-dex state: `{"type":"perpDexStatus","dex":"xyz"}` gives `totalNetDeposit` (`
 ```bash
 hl '{"type":"outcomeMeta"}' | jq '.outcomes[] | select(.name=="Recurring") | {outcome, description, sides: [.sideSpecs[].name], quoteToken}'
 hl '{"type":"outcomeMeta"}' | jq '.questions[] | {question, description, namedOutcomes, fallbackOutcome}'
-hl '{"type":"l2Book","coin":"#700480"}' | jq '{time, bid: .levels[0][0], ask: .levels[1][0]}'
+O=$(hl '{"type":"outcomeMeta"}' | jq -r 'first(.outcomes[] | select(.name=="Recurring")) | .outcome')
+hl "{\"type\":\"l2Book\",\"coin\":\"#${O}0\"}" | jq '{time, bid: .levels[0][0], ask: .levels[1][0]}'   # side 0 (Yes)
 hl '{"type":"settledOutcome","outcome":95}'
 ```
 

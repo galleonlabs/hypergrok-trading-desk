@@ -6,11 +6,11 @@ In Grok Bot, if your runtime loaded this repository as a plugin, invoke `hypergr
 
 ## 1. Get the repository onto the desk computer
 
-If `/workspace/hypergrok` already contains a Git checkout, preserve it. Its `plugin.json` must name version `1.11.0`, and `git rev-parse HEAD` must equal `git rev-parse 'refs/tags/v1.11.0^{commit}'`. If the tag is unavailable or either comparison fails, report the existing version and commit and stop dependent setup without overwriting, resetting or switching the checkout. An older release passing its own structural check is insufficient. For a matching existing checkout, run only the final `cd`, commit and structural-check line below; otherwise clone:
+If `/workspace/hypergrok` already contains a Git checkout, preserve it. Its `plugin.json` must name version `1.11.1`, and `git rev-parse HEAD` must equal `git rev-parse 'refs/tags/v1.11.1^{commit}'`. If the tag is unavailable or either comparison fails, report the existing version and commit and stop dependent setup without overwriting, resetting or switching the checkout. An older release passing its own structural check is insufficient. For a matching existing checkout, run only the final `cd`, commit and structural-check line below; otherwise clone:
 
 ```bash
 mkdir -p /workspace && cd /workspace
-git clone --depth 1 --branch v1.11.0 https://github.com/galleonlabs/hypergrok-trading-desk.git hypergrok
+git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git hypergrok
 cd /workspace/hypergrok && git rev-parse HEAD && bash scripts/check.sh
 ```
 
@@ -20,7 +20,7 @@ That pin is a release tag, not a moving branch: the desk you build is the desk t
 
 `scripts/check.sh` is the desk's own structural check: it runs offline, touches no keys and no network, and confirms the skills, agents and manifests are intact and internally consistent. If it fails, stop and tell the user; do not build a desk from a tree that does not check out.
 
-Before using any agent profile or System prompt, run `git diff --exit-code refs/tags/v1.11.0 -- agents/` in the checkout. HEAD matching the tag does not prove the working files are unchanged. If the command reports differences or fails, name the affected paths, stop dependent setup and preserve the user's files.
+Before using any agent profile or System prompt, run `git diff --exit-code refs/tags/v1.11.1 -- agents/` in the checkout. HEAD matching the tag does not prove the working files are unchanged. If the command reports differences or fails, name the affected paths, stop dependent setup and preserve the user's files.
 
 Record the commit `git rev-parse HEAD` printed. It goes into `desk.md` in section 8 as `instructions commit`, so the desk can always say which version of these rules it is running and the user can diff it later.
 
@@ -66,18 +66,17 @@ For each file in `agents/`, select one verified Bot or create a separate one. Us
 
 For each Bot:
 
-- **Name** and **Job** from the profile card.
-- **Description** (the Bot's enduring rules) from the profile card, verbatim.
+- **Name** from the profile card, then the **Job** as the Bot's label (**Title** on the phone).
 - **Avatar:** the desk mascot at `/workspace/hypergrok/assets/mascot.jpg` (attach it from the computer, or let the user pick their own).
-- Then send the new Bot its full **System prompt** section as its first message, prefixed with: "These are your standing instructions. Confirm you have read them and state your job in one sentence." Ask it to keep the instructions in memory and to re-read its file at `/workspace/hypergrok/agents/<name>.md` whenever it is unsure.
+- Then send the new Bot its **Description** and full **System prompt**, verbatim, as its first message, prefixed with: "These are your standing instructions. Confirm you have read them and state your job in one sentence." Ask it to keep the instructions in memory and to re-read its file at `/workspace/hypergrok/agents/<name>.md` whenever it is unsure.
 
-Read back the native Name, Job and Description and compare them exactly with the profile. Before reuse or after creation, verify the complete standing System prompt through supported native readback. If a full persistent instruction field is not exposed, acceptable separate evidence is readback of the exact full System prompt delivered as a standing-instructions message, the Bot's acknowledgement that it follows the pinned agent file, and that local file's hash matching the expected bytes from `git show 'refs/tags/v1.11.0:agents/<name>.md'`. Hashing an arbitrary local file is insufficient. Record this as `delivery-and-pointer`, with the limitation that delivery and the checked target do not establish byte-identical persistent memory. A matching Description, summarized memory or file pointer alone is insufficient.
+Personal Bots have no description field, so the first message is what carries the rules. Read back the native name and label and compare them exactly with the card's Name and Job. Before reuse or after creation, verify the complete standing System prompt through supported native readback. If a full persistent instruction field is not exposed, acceptable separate evidence is readback of the exact full System prompt delivered as a standing-instructions message, the Bot's acknowledgement that it follows the pinned agent file, and that local file's hash matching the expected bytes from `git show 'refs/tags/v1.11.1:agents/<name>.md'`. Hashing an arbitrary local file is insufficient. Record this as `delivery-and-pointer`, with the limitation that delivery and the checked target do not establish byte-identical persistent memory. A matching label, summarized memory or file pointer alone is insufficient.
 
 If an existing seat differs, is missing or lacks both proof methods, create a separate Bot and verify it. Preserve the existing Bots and unrelated desks' profiles, prompts and memories. Record the selected native Bot IDs; names alone do not identify the intended seats. Grok Bot lets existing Bots create focused Bots. If a needed creation step or both supported verification methods are unavailable, give the user the exact profile card and full standing prompt for each affected role as labelled copy-and-paste blocks, and keep readiness pending until verified. The Grok Bot desk uses seven separate Bots, with one designated exchange writer.
 
 ## 5. Install the skills
 
-Skills in Grok Bot are shared across all of the user's Bots. Inspect the shared skills first: a Desk Lead added from the public HyperGrok template carries this release's bootstrap skill. Setup installs the remaining reviewed skills from the pinned checkout without creating duplicates.
+Skills in Grok Bot are shared across all of the user's Bots. Inspect the shared skills first: if your Desk Lead came from a HyperGrok template, it may already carry a bootstrap skill, possibly from an older release. Setup installs the remaining reviewed skills from the pinned checkout without creating duplicates.
 
 For each directory under `skills/`, compare the source with actual supported native readback of the shared skill's exact name, exact description and complete Markdown body. Grok stores the name and description separately and rebuilds the YAML wrapper without source license or metadata. Remove frontmatter, leading empty lines and the final newline only when comparing bodies; preserve all internal text, spaces and line breaks, including trailing spaces within lines. The seventeen full-file hashes in `template/grok-bot.json` still verify the pinned checkout. Neither those hashes nor a staged save argument proves the native stored content.
 
@@ -111,9 +110,9 @@ Post this as the first message in the group:
 
 ## 7. Approvals
 
-Ask the user to open **Settings, General, Auto-review** and add an **Ask first** rule for financial actions and for commands that call the Hyperliquid exchange endpoint. Verify that the native control covers SDK calls, scripts and direct HTTP through the supported settings or a non-sending approval preview; do not submit a live order to test it. Record the coverage evidence in `desk.md`. If coverage cannot be established, keep the desk research-only, do not provision an API wallet key, and report the exact missing control. Chat approval and a command-matching hook cannot substitute for this gate.
+Ask the user to open **Settings, General, Auto-review** and add an **Ask first** rule for financial actions and for commands that call the Hyperliquid exchange endpoint. Write it narrowly: name `api.hyperliquid.xyz/exchange`, `api.hyperliquid-testnet.xyz/exchange` and the SDK send calls, keep Auto-review on, and never choose **Always allow** on an exchange write. Verify that the native control covers SDK calls, scripts and direct HTTP through the supported settings or a non-sending approval preview; do not submit a live order to test it. Record the coverage evidence in `desk.md`. If coverage cannot be established, keep the desk research-only, do not provision an API wallet key, and report the exact missing control. Chat approval and a command-matching hook cannot substitute for this gate.
 
-The native rule enforces approval outside Bot-authored messages. The phrase in chat records the exact ticket the user approved; it cannot substitute for that control.
+The rule sits outside Bot-authored messages. A model decides whether an action matches it, so it is a strong prompt, not a hard block; the hard limits are the API wallet's own permissions and the size of the account it trades. The phrase in chat records the exact ticket the user approved; it cannot substitute for that control.
 
 Then ask the user one question: **may the desk place a protective stop for a position that has none, without waiting for approval?** It is reduce-only, so it can only reduce exposure, and the alternative is a naked position waiting on someone to read a message. If yes, record it in `desk.md` under `standing approvals` with the date. If no, record that too, along with how long the desk should chase them before telling them to fix it in the Hyperliquid app themselves.
 

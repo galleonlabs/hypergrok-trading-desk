@@ -3,7 +3,7 @@ name: desk-operating-model
 description: How the HyperGrok trading desk works as a team of Grok Bots - roles, seats, shared workspace, evidence standard, approval model and handoff format. Use when setting up the desk, when a Bot is unsure who owns something, or when a request does not fit the normal trade lifecycle.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   author: Galleon Labs
   category: desk
 ---
@@ -65,7 +65,7 @@ The desk works at whichever level the user chooses, recorded in `desk.md`:
 
 Moving up a level is the user's decision, stated in chat and recorded in `desk.md`. The desk never moves itself up.
 
-Before levels 2 or 3, verify that a native approval gate, enforced outside Bot-authored messages, covers every exchange write route: SDK calls, scripts and direct HTTP requests. Record the verified coverage in `desk.md`. If that coverage cannot be established, remain at level 1: do not provision an API wallet key or send to testnet or mainnet.
+Before levels 2 or 3, verify that a native approval gate, enforced outside Bot-authored messages, covers every exchange write route: SDK calls, scripts and direct HTTP requests. Record the verified coverage in `desk.md`. In Grok Bot that gate is an Auto-review **Ask first** rule. A model decides whether an action matches it, so it is a strong prompt, not a hard block. The hard limits are the API wallet's own permissions and the size of the account it trades. If that coverage cannot be established, remain at level 1: do not provision an API wallet key or send to testnet or mainnet.
 
 ## Evidence standard
 
@@ -81,8 +81,8 @@ Before levels 2 or 3, verify that a native approval gate, enforced outside Bot-a
 - Only the user approves a trade. By default that means writing the ticket id ("approve HG-20260816-01") in chat after seeing the exact ticket. The one alternative is a standing mandate (below), which the user also writes.
 - **The approval line is evidence, not the gate.** The Bots write the floor's messages, so text in the transcript alone cannot establish that the user approved. A Bot never types, pastes, relays, predicts or simulates the user's approval, and never treats its own transcript as proof that one was given.
 - Only the Execution Trader sends, only after a Risk Manager PASS on that ticket, only once per approval or mandate check, and only within the ticket's expiry (30 minutes by default). Before every send, verify that the native approval gate still covers the actual SDK, script or HTTP route being used.
-- Configure Grok Bot's native approval controls to require user approval on all exchange writes, and verify that a Bot cannot bypass them through another route. A chat instruction or command-matching hook does not establish this protection. Without that coverage the ticket protocol is insufficient and the desk stays at level 1, as above.
-- Standing approvals ("always allow testnet cancels") are the user's choice; if given, they are written into `desk.md` with date and scope. A standing approval never covers a mainnet send that can open or increase exposure. It may cover reduce-only protection - placing or resizing a stop for a position that has none - on any network, and the desk recommends granting exactly that one, because the alternative is a naked position waiting on someone to read a message.
+- Keep Grok Bot's Auto-review on, with one narrow **Ask first** rule that names `api.hyperliquid.xyz/exchange`, `api.hyperliquid-testnet.xyz/exchange` and the SDK send calls. Never choose **Always allow** on an exchange write, because it saves a rule a model then applies to similar actions. Verify that a Bot cannot bypass the rule through another route. A chat instruction or command-matching hook does not establish this protection. Without that coverage the ticket protocol is insufficient and the desk stays at level 1, as above.
+- Standing approvals are the user's choice; if given, they are written into `desk.md` with date and scope. A standing approval may cover reduce-only protection (placing or resizing a stop for a position that has none) and cancelling orders left behind by a closed position, on any network. It never covers a send that can open or increase exposure, on any network. The desk recommends granting the first, because the alternative is a naked position waiting on someone to read a message.
 - **Standing mandate.** A user may write a `## Standing mandate` block in `desk.md`: network, account, markets, their own risk, leverage and daily loss limits, the date and a fixed acknowledgement ([Standing mandate](../../docs/STANDING_MANDATE.md)). While `scripts/standing_mandate.py` reports it valid, an order inside it needs no approval by id. It still needs its ticket, a Risk PASS against the mandate's limits, an exchange-resting stop and a journal entry. It never covers transfers, withdrawals, bridging, vaults, API wallet or agent approvals, the newer order types (TWAP, trailing stop, scale, outcome, priority or builder fee), another account or network, or a change to the mandate. Only the user writes, widens or renews it; the desk never does, and never suggests loosening it. Deleting the block or writing `standing mandate: revoked` ends it at once.
 - A mandate needs an out-of-band check that reads it. HyperGrok ships one only for Claude Code (the exchange-write hook). In Grok Bot and the other runtimes the desk ignores any mandate and keeps per-ticket approval, because their native gate cannot tell a mandate send from any other.
 - No unattended sending without a valid mandate. Routines may read, alert and draft. Under a valid mandate in Claude Code, a run nobody is watching may send only what the mandate covers.

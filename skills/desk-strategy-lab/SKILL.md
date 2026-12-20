@@ -3,7 +3,7 @@ name: desk-strategy-lab
 description: How the Strategist works with the user to turn their own trading idea into explicit rules, backtest it honestly on Hyperliquid candle and funding history, and paper-trade it on testnet through the desk lifecycle. Method only - the desk ships no strategies and makes no return claims. Use when the user wants to design, test, compare or paper-trade an idea.
 license: MIT
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   author: Galleon Labs
   category: desk
 ---
@@ -35,7 +35,7 @@ Interview the user until every field is unambiguous. Write `RULES.md`:
 - data: 4h candles (close), hourly funding from fundingHistory
 - entry: when the average hourly funding over the last 8 hours is above +0.005%/h, sell at the next 4h open
 - exit: when funding <= 0, or after 72h, or stop hit
-- stop: 2 x 24h ATR above entry (ATR from prior 24 bars)
+- stop: 2 x ATR above entry (ATR over the prior 24 four-hour bars, 96 hours)
 - sizing rule: risk 0.5% of equity to the stop (the desk's limits apply on top)
 - one position per market; no adds
 - what would make me abandon this: no edge after fees on 12 months of data across 3 markets
@@ -83,7 +83,7 @@ Keep it simple and readable; a single Python file the user can follow beats a fr
 Report per run:
 
 ```
-run 2026-08-16-1540 | funding-fade-v1 | in-sample 2025-01-01..2026-07-31 | out-of-sample 2026-08-01..2026-08-15
+run 2026-08-16-1540 | funding-fade-v1 | in-sample 2025-01-01..2026-04-30 | out-of-sample 2026-05-01..2026-08-15
 trades 58 (IS) / 6 (OOS) | win 41% / 50% | avg win 1.9R / 1.6R | avg loss 1.0R / 1.0R
 expectancy 0.19R / 0.30R | max DD 9.4% / 2.1% | fees+funding 31% of gross PnL
 expectancy 5th pct 0.02R (block bootstrap, 2000 resamples, 10-trade blocks) | profit factor 1.31

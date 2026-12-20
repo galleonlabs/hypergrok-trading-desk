@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-advanced
-description: Every Hyperliquid action beyond plain orders and how the desk supports it - dead-man's switch, TWAP, trailing stops, scale orders, HIP-4 outcome trading with split, merge and negate, order priority fees, builder codes, spot orders, expiresAfter and nonces, raw L1 actions the SDKs lack, sub-account and vault addressing, HIP-3 dexs, rate-limit purchases, and the guided procedures the user performs with the main wallet (withdrawals, transfers, sends, vault and staking moves, agent and builder approvals). Writes are Execution Trader only, on an approved ticket. Use when a ticket asks for one of these or when a user asks whether the desk can.
+description: Check which Hyperliquid actions the desk supports, including TWAP, trailing stops, scale and spot orders, HIP-3 markets, HIP-4 outcomes, priority fees, builder codes, the dead-man’s switch, nonces and raw L1 actions. Only the Execution Trader can write, on an approved ticket. The user handles main-wallet transfers, withdrawals, vault and staking moves and approvals.
 license: MIT
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -49,7 +49,7 @@ TypeScript: `await exchange.scheduleCancel({ time: Date.now() + 600_000 })`; omi
 
 ## TWAP
 
-Splits a size into slices at least 30 seconds apart over `m` minutes (5 minutes to 7 days); minimum 100 USD total; each slice capped at 3% slippage; `t: true` randomises slice size by up to 20%. A slice that falls behind is caught up later, up to 3 times the normal slice. The app's TWAP trigger price and max/min price are not fields of the API action. The TypeScript SDK caps `m` at 1440; longer runs use the raw action.
+Splits a size into slices at least 30 seconds apart over `m` minutes (5 minutes to 7 days); minimum 100 USD total; each slice capped at 3% slippage; `t: true` randomises slice size by up to 20%. A slice that falls behind is caught up later, up to 3 times the normal slice. The exchange page does not document the app's TWAP trigger and max/min price, but the TypeScript SDK sends them as `details: {t, s}` and `twapHistory` returns them. Rehearse on testnet before using them. The TypeScript SDK caps `m` at 1440; longer runs use the raw action.
 
 ```ts
 const twap = await exchange.twapOrder({ twap: { a, b: true, s: "10", r: false, m: 30, t: true } });
@@ -90,7 +90,7 @@ The app's scale order is several limit orders across a price range. On the API i
 
 Outcomes are fully collateralised contracts that settle between 0 and 1 quote token per share: no leverage, no liquidation, no funding. Each outcome has two sides (usually Yes and No, from `sideSpecs` in `outcomeMeta`). At settlement side 0 pays `settleFraction` and side 1 pays `1 - settleFraction`. The two books are merged: buying side 0 at `p` is the same as selling side 1 at `1 - p`. A *question* groups outcomes of which exactly one settles to Yes. Reads, ids and live precision are in `hyperliquid-market-data`.
 
-- **Trade a side** with a normal `order` on asset `100000000 + 10 x outcome + side` (wire coin `#<encoding>`; balances show as `+<encoding>`). The worst loss of a buy is price x size plus fees.
+- **Trade a side** with a normal `order` on asset `100000000 + 10 x outcome + side` (wire coin `#<encoding>`; balances show as `+<encoding>`). The worst loss of a buy is price x size plus fees; fees are charged on closing and settling, not on opening.
 - **Split** `X` quote tokens into `X` of each side; **merge** `X` of each side back into `X` quote; **merge question** turns `X` Yes of every outcome in a question into `X` quote; **negate** turns `X` No of one outcome into `X` Yes of every other outcome in the question. `amount: null` merges the maximum.
 
 ```ts
@@ -107,7 +107,7 @@ Python: build outcome orders with `order_request_to_order_wire(request, 100_000_
 
 ## Order priority fees and builder codes
 
-- **Priority:** `grouping: {"p": N}` on an order buys latency priority at `N / 1e8` of filled (IOC) or resting (ALO) notional. It is paid from undelegated staking HYPE and burned. It only applies when every order is IOC, or every order is a non-reduce-only ALO, and none is on an outcome. The ticket states the rate and its cost in USD. Python passes it as `bulk_orders(..., grouping={"p": N})`; TypeScript as `grouping: { p: N }`.
+- **Priority:** `grouping: {"p": N}` on an order buys latency priority at `N / 1e8` of filled (IOC) or resting (ALO) notional. It is paid from undelegated staking HYPE and burned, needs a minimum delegatable balance of 10 HYPE, and prioritises the mempool only for accounts in Standard abstraction. It only applies when every order is IOC, or every order is a non-reduce-only ALO, and none is on an outcome. The ticket states the rate and its cost in USD. Python passes it as `bulk_orders(..., grouping={"p": N})`; TypeScript as `grouping: { p: N }`.
 - **Builder fee:** `builder: {"b": address, "f": tenths_of_bp}` on an order pays that builder up to the cap the user approved with the main wallet (`approveBuilderFee`, a guided procedure; at most 0.1% on perps and 1% on spot; 10 approvals at a time). Read the cap with `maxBuilderFee` and the list with `approvedBuilders` before a builder ticket.
 
 ## Spot orders

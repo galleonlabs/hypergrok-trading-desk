@@ -1,9 +1,9 @@
 ---
 name: hyperliquid-api-reference
-description: Compact reference for the whole Hyperliquid API - endpoints and envelopes, every documented /info request type, every /exchange action with its signing scheme and how the desk supports it (ticket, read or guided user procedure), order and status vocabularies, asset ids including HIP-4 outcomes, tick and lot rules, rate limits, every WebSocket subscription, error strings, and where the official docs are. Use to look up an exact field, request type or limit before writing a call, and to map an error string to its cause.
+description: Look up Hyperliquid /info requests, /exchange actions, signing schemes, asset IDs, HIP-4 outcomes, tick and lot rules, rate limits and WebSocket subscriptions. Use before writing a call or to interpret an order status or error. Includes links to the official documentation.
 license: MIT
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
   author: Galleon Labs
   category: hyperliquid
   docs: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api
@@ -21,7 +21,7 @@ Every documented request type, action and subscription was inventoried against t
 | WebSocket | `wss://api.hyperliquid.xyz/ws` | `wss://api.hyperliquid-testnet.xyz/ws` |
 | HyperEVM RPC | `https://rpc.hyperliquid.xyz/evm` (chain 999) | `https://rpc.hyperliquid-testnet.xyz/evm` (chain 998) |
 
-- `POST /info` body `{"type": "<request>", ...}`, unsigned; response is the bare payload. Unknown `type` or missing field: HTTP 422; invalid JSON: HTTP 400; unknown `dex`: HTTP 500.
+- `POST /info` body `{"type": "<request>", ...}`, unsigned; response is the bare payload. Unknown `type` or missing field: HTTP 422; invalid JSON: HTTP 400; unknown `dex`: HTTP 500, except `allMids`, which returns `null` with HTTP 200.
 - `POST /exchange` body `{"action": {...}, "nonce": <ms>, "signature": {"r","s","v"}, "vaultAddress"?: "0x...", "expiresAfter"?: <ms>}`; response `{"status":"ok","response":{"type":"order"|"cancel"|"default"|..., "data"?: {...}}}` or `{"status":"err","response":"<string>"}`, both HTTP 200.
 - Header `Content-Type: application/json`.
 
@@ -34,7 +34,7 @@ Every documented request type, action and subscription was inventoried against t
 | `metaAndAssetCtxs` | `dex?` | `[meta, [{funding, openInterest, prevDayPx, dayNtlVlm, dayBaseVlm, premium, oraclePx, markPx, midPx, impactPxs}]]` |
 | `spotMeta` | | `{tokens:[{name, szDecimals, weiDecimals, index, tokenId, ...}], universe:[{name, tokens:[base,quote], index}]}` |
 | `spotMetaAndAssetCtxs` | | `[spotMeta, [{coin, dayNtlVlm, dayBaseVlm, markPx, midPx, prevDayPx, circulatingSupply, totalSupply}]]` |
-| `l2Book` | `coin, nSigFigs? (2-5), mantissa? (1,2,5)` | `{coin, time, levels:[[{px,sz,n}...bids],[...asks]]}` up to 20 a side |
+| `l2Book` | `coin, nSigFigs? (2-5), mantissa? (1,2,5; only with nSigFigs 5)` | `{coin, time, levels:[[{px,sz,n}...bids],[...asks]]}` up to 20 a side |
 | `recentTrades` | `coin` | `[{coin, side, px, sz, time, hash, tid, users}]` |
 | `candleSnapshot` | `req:{coin, interval, startTime, endTime}` | `[{t,T,s,i,o,c,h,l,v,n}]`, most recent 5000 only |
 | `fundingHistory` | `coin, startTime, endTime?` | `[{coin, fundingRate (hourly), premium, time}]` |
@@ -55,7 +55,7 @@ Every documented request type, action and subscription was inventoried against t
 | `portfolio` | `user` | `[["day",{accountValueHistory, pnlHistory, vlm}], ["week",...], ["month",...], ["allTime",...], perp variants]` |
 | `userFees` | `user` | `{userCrossRate, userAddRate, userSpotCrossRate, userSpotAddRate, feeSchedule, activeReferralDiscount, activeStakingDiscount}` |
 | `userRateLimit` | `user` | `{cumVlm, nRequestsUsed, nRequestsCap, nRequestsSurplus}` |
-| `userRole` | `user` | `{role: missing|user|agent|vault|subAccount, data?}` |
+| `userRole` | `user` | `{role: missing\|user\|agent\|vault\|subAccount, data?}` |
 | `extraAgents` | `user` | `[{address, name, validUntil}]` |
 | `activeAssetData` | `user, coin` | `{leverage, maxTradeSzs:[buy,sell], availableToTrade:[buy,sell], markPx}` |
 | `maxBuilderFee` | `user, builder` | integer (tenths of a bp) |
@@ -70,6 +70,7 @@ Every documented request type, action and subscription was inventoried against t
 | `borrowLendReserveState` / `allBorrowLendReserveStates` | `token` / none | `{borrowYearlyRate, supplyYearlyRate, balance, utilization, oraclePx, ltv, totalSupplied, totalBorrowed}` |
 | `allPerpMetas` | | one `meta` per perp dex (shape varies; see `PROVENANCE.md` 2026-11-22) |
 | `perpDexStatus` / `perpDexLimits` | `dex` (`""` is the first dex; limits need a HIP-3 name) | `{totalNetDeposit}` / `{totalOiCap, oiSzCapPerPerp, maxTransferNtl, coinToOiCap}` |
+| `userStarState` | `user` | `{dexToState: {dex: {isReduceOnly, isBackstopLiquidatorDepositAllowed} \| null}}`, the user's approval on each HIP-3\* venue; `null` if the user may not trade them |
 | `perpAnnotation` / `perpConciseAnnotations` / `perpCategories` | `coin` / none / none | `{category, description, displayName?, keywords?}` or `null` / `[[coin,{category,keywords?}]]` / `[[coin, category]]` |
 | `outcomeMeta` | | `{outcomes:[{outcome, name, description, sideSpecs, quoteToken, venue?, deployerFeeScale?}], questions:[{question, name, description, fallbackOutcome, namedOutcomes, settledNamedOutcomes}], deployers, feeScale}` |
 | `outcomeTemplates` / `settledOutcome` / `outcomeDeployerLimits` | none / `outcome` / `venue` | templates with `{keyword}` placeholders / `{spec, settleFraction, details}` / `{nDailyOutcomesRemaining, nActiveOutcomesRemaining}` (500 for an unknown venue) |
@@ -86,15 +87,15 @@ L1 actions are signed by the API wallet (an "agent") or the account; user-signed
 
 | action | params | scheme | desk |
 | --- | --- | --- | --- |
-| `order` | `orders:[{a,b,p,s,r,t,c?}], grouping: na|normalTpsl|positionTpsl|{p}, builder?: {b, f}` | L1 | ticket |
-| `cancel` / `cancelByCloid` | `cancels:[{a,o}]` / `cancels:[{asset, cloid}]` | L1 | ticket |
+| `order` | `orders:[{a,b,p,s,r,t,c?}], grouping: na\|normalTpsl\|positionTpsl\|{p}, builder?: {b, f, s?}` | L1 | ticket |
+| `cancel` / `cancelByCloid` | `cancels:[{a,o}]` / `cancels:[{asset, cloid}]`, each with `f?: true` (fast). `f` is rejected on a stop or take-profit; leave it out rather than sending false | L1 | ticket |
 | `modify` / `batchModify` | `oid (or cloid), order, a?` / `modifies:[{oid, order}], a?`; without `a` (always_place, omitted when false) the new order must be non-trigger and rest (`Alo`, or a non-executable `Gtc` overridden to `Alo`) | L1 | ticket, resting limits only |
 | `scheduleCancel` | `time? (ms >= now+5s)` | L1 | ticket, on request |
 | `updateLeverage` | `asset, isCross, leverage` | L1 | ticket |
 | `updateIsolatedMargin` / `topUpIsolatedOnlyMargin` | `asset, isBuy, ntli (USD x 1e6, negative removes)` / `asset, leverage (string)` | L1 | ticket |
 | `twapOrder` / `twapCancel` | `twap:{a,b,s,r,m,t}` / `a, t (twapId)`; 5 min to 7 days, min 100 USD | L1 | ticket |
-| `trailingStop` | `asset, isBuy, sz, reduceOnly, retracement: {pct: "1.5%"} | {px}, activationPx: string|null`; returns `{oid}` | L1 | ticket |
-| `userOutcome` | one of `splitOutcome:{outcome, amount}`, `mergeOutcome:{outcome, amount|null}`, `mergeQuestion:{question, amount|null}`, `negateOutcome:{question, outcome, amount}` | L1 | ticket |
+| `trailingStop` | `asset, isBuy, sz, reduceOnly, retracement: {pct: "1.5%"} \| {px}, activationPx: string\|null`; returns `{oid}` | L1 | ticket |
+| `userOutcome` | one of `splitOutcome:{outcome, amount}`, `mergeOutcome:{outcome, amount\|null}`, `mergeQuestion:{question, amount\|null}`, `negateOutcome:{question, outcome, amount}` | L1 | ticket |
 | `noop` | | L1 | recovery ticket |
 | `reserveRequestWeight` | `weight, destination?` | L1 | ticket for self; procedure with `destination` |
 | `agentSendAsset`, `cDeposit2`, `agentSetAbstraction`, `agentEnableDexAbstraction` (deprecated), `vaultTransfer`, `hip3LiquidatorTransfer`, `claimRewards`, `gossipPriorityBid` | see the exchange docs | L1 | procedure |
@@ -102,7 +103,11 @@ L1 actions are signed by the API wallet (an "agent") or the account; user-signed
 | `usdSend`, `spotSend`, `sendAsset`, `sendToEvmWithData`, `withdraw3`, `usdClassTransfer` | `destination`, `amount`, `token`... | user | procedure |
 | `cDeposit`, `cWithdraw`, `tokenDelegate`, `userSetAbstraction`, `userDexAbstraction` (deprecated), `userPortfolioMargin` | | user | procedure |
 | `approveAgent`, `approveBuilderFee`, `convertToMultiSigUser` | `agentAddress, agentName?` / `maxFeeRate, builder` | user | procedure |
-| `perpDeploy`, `spotDeploy`, `outcomeDeploy`, `activateOutcomeDeployer`, `validatorL1Stream`, `authorizeAqav2Role`, `CSignerAction`, `CValidatorAction`, `multiSig` | | L1 | role |
+| `perpDeploy`, `spotDeploy`, `outcomeDeploy`, `activateOutcomeDeployer`, `validatorL1Stream`, `authorizeAqav2Role`, `CSignerAction`, `CValidatorAction` | | L1 | role |
+| `multiSig` | the inner action and its signatures | user-signed envelope (`SendMultiSig`); inner signatures follow the inner action | role |
+| `evmUserModify` | `usingBigBlocks` | L1 | procedure |
+| `finalizeEvmContract` | `token, input` | L1 | role |
+| `StakingLinkDisableTradingUser` | `tradingUser`; irreversible, and it locks that user's funds for a year | user | procedure |
 
 Order fields: `a` asset index, `b` isBuy, `p` price string, `s` size string, `r` reduceOnly, `t` `{"limit":{"tif":"Alo"|"Ioc"|"Gtc"}}` or `{"trigger":{"isMarket":bool,"triggerPx":"...","tpsl":"tp"|"sl"}}`, `c` cloid (`0x` + 32 hex). `grouping: {"p": N}` is an order priority fee of `N / 1e8` of notional, paid in burned HYPE (IOC-only or non-reduce-only-ALO-only batches, no outcome assets). `builder.f` is in tenths of a basis point, capped by the user's `approveBuilderFee`. Order statuses: `{"resting":{"oid"}}`, `{"filled":{"totalSz","avgPx","oid"}}`, `"waitingForTrigger"`, `"waitingForFill"`, `{"error":"..."}`. Cancel statuses: `"success"` or `{"error":"..."}`.
 
@@ -150,7 +155,7 @@ Order status vocabulary (`orderStatus`, `historicalOrders`, WS `orderUpdates`): 
 - Funding: hourly, peer to peer, computed from an 8h formula paid 1/8 each hour, capped at 0.5% per hour independent of the asset, paid on **oracle** price; API rates are hourly.
 - Mark price is the median of (oracle + 150s EMA of mid minus oracle), the median of best bid, best ask and last trade, and the median of Binance, OKX, Bybit, Gate IO and MEXC perp mids (weights 3, 2, 2, 1, 1). When only two of those inputs exist, the 30s EMA of the Hyperliquid median is included too. It drives margining, liquidation, unrealized PnL and TP/SL triggers.
 - Maintenance margin = half the initial margin at the tier's max leverage; partial liquidations first for large positions; cross liquidation price ignores the leverage setting.
-- Fees: base taker 0.045% / maker 0.015% perps, 0.07% / 0.04% spot, tiered by 14-day volume, staking and referral discounts; account base rates via `userFees`; apply referral, aligned-quote, stable-pair and HIP-3 deployer/growth modifiers for the market. Actual fill fees remain the reconciliation source.
+- Fees: base taker 0.045% / maker 0.015% perps, 0.07% / 0.04% spot, tiered by 14-day volume, staking and referral discounts; outcome trades pay only on closing or settling, not on opening; account base rates via `userFees`; apply referral, aligned-quote, stable-pair and HIP-3 deployer/growth modifiers for the market. Actual fill fees remain the reconciliation source.
 - Testnet: same API; faucet at `app.hyperliquid-testnet.xyz/drip` (needs an address that has deposited on mainnet); much tighter margin tiers; asset ids differ.
 
 ## Official pages worth fetching

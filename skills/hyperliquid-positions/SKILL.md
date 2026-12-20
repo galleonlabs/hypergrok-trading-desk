@@ -3,7 +3,7 @@ name: hyperliquid-positions
 description: Manage Hyperliquid perp positions and margin from the desk computer - read positions and margin, set leverage and cross/isolated mode, add, remove or top up isolated margin, understand margin tiers and liquidation price, close a position with a reduce-only IOC, and clean up orphaned orders. Write actions are Execution Trader only, on an approved or mandate-covered ticket. Use for leverage changes, closes, protection checks and margin questions.
 license: MIT
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -18,7 +18,7 @@ Reads here are for everyone (Risk Manager first); the write actions (`updateLeve
 - **Cross margin** (default): all cross positions share the account's margin, and unrealised PnL counts as margin; liquidation is account-wide. **Isolated margin:** the position has its own margin; only that margin is at risk, and you can add to or remove from it (some markets are `strictIsolated` and refuse removal; HIP-3 markets may be `noCross`).
 - **Leverage** is set per market and per mode with `updateLeverage`; it caps position size against margin. Max leverage is per market and **tiered by notional** (see margin tiers).
 - **Margin tiers:** each perp has a margin table (`meta.marginTables`, matched to the asset via `marginTableId`) listing notional thresholds and the max leverage allowed above each. Bigger positions get less leverage.
-- **Maintenance margin** is half of the initial margin at the max leverage of the applicable tier (so between 1.25% for a 40x market and 16.7% for a 3x market); liquidation happens when account (cross) or position (isolated) equity falls below maintenance margin, on **mark** price. Positions above 100k USDC (10k on testnet) are liquidated 20% at a time first; the cross liquidation price does not depend on your leverage setting.
+- **Maintenance margin** is half of the initial margin at the max leverage of the applicable tier (so between 1.25% for a 40x market and 16.7% for a 3x market); liquidation happens when account (cross) or position (isolated) equity falls below maintenance margin, on **mark** price. Above 100k USDC (10k on testnet) the first liquidation order is for 20% of the position; for the next 30 seconds any further one is for the whole position. The cross liquidation price does not depend on your leverage setting.
 - **Liquidation price** is reported by the exchange per position (`liquidationPx`); use that, do not recompute.
 - **Funding** is exchanged every hour between longs and shorts at the market's funding rate; it changes equity while a position is open.
 - **Closing** is an order in the opposite direction with `reduceOnly`. Full close at market: reduce-only IOC at a slippage-bounded price for the live position size.
@@ -35,7 +35,7 @@ curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"
     leverage: (.leverage.type + " " + (.leverage.value|tostring)), returnOnEquity, cumFunding: .cumFunding.sinceOpen}]}'
 ```
 
-`szi` is signed size (positive long, negative short). `leverage.type` is `cross` or `isolated`; isolated positions also carry `leverage.rawUsd` (the isolated margin).
+`szi` is signed size (positive long, negative short). `leverage.type` is `cross` or `isolated`; for an isolated position, `marginUsed` is the isolated margin. `leverage.rawUsd` is the position's signed USDC balance, usually negative for a long.
 
 Margin tiers for a market:
 
@@ -105,11 +105,13 @@ Never run the orphan sweep on the assumption that a close was total. Confirm it 
 
 ## Protection check (read)
 
-A position is protected when a **reduce-only trigger order** on the opposite side is resting on the exchange, either sized at least to the position or position-tied (`sz: "0.0"`, `isPositionTpsl: true`, meaning "the whole position"). Verify with `frontendOpenOrders`, which exposes trigger fields:
+A position is protected when a **reduce-only trigger order** on the opposite side is resting on the exchange, either sized at least to the position or position-tied (`sz: "0.0"`, `isPositionTpsl: true`, meaning "the whole position"). A stop attached to an entry that is still resting does not count. `frontendOpenOrders` lists it like a live stop, but Hyperliquid places it only when the entry fills in full, or is part-filled and then cancelled for insufficient margin. Leave out every `oid` that appears in another open order's `children`:
 
 ```bash
 curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"frontendOpenOrders\",\"user\":\"$ADDR\"}" \
- | jq '[.[] | select(.isTrigger==true) | {coin, side, sz, triggerPx, triggerCondition, orderType, reduceOnly, isPositionTpsl, oid, cloid}]'
+ | jq '[.[].children[]?.oid] as $waiting
+      | [.[] | select(.isTrigger==true and (.oid | IN($waiting[]) | not))
+        | {coin, side, sz, triggerPx, triggerCondition, orderType, reduceOnly, isPositionTpsl, oid, cloid}]'
 ```
 
 `side` is `B` (buy) or `A` (sell). A long's stop is an `A` trigger below mark with `reduceOnly: true`; a short's is a `B` trigger above mark. Missing, or undersized without being position-tied: report **unprotected** to the Desk Lead (`desk-incident-response` playbook D).

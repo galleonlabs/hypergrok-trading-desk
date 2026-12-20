@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT = Path(__file__).resolve().parent.parent
 START = 1704067200000
 META = {"universe": [{"name": "ETH", "szDecimals": 4, "maxLeverage": 25}]}
-CONTEXT = {"markPx": "3001", "oraclePx": "3000", "prevDayPx": "2950", "funding": "0", "openInterest": "100", "dayNtlVlm": "5000000"}
+CONTEXT = {"markPx": "3001", "oraclePx": "3000", "prevDayPx": "2950", "funding": "0.0000125", "openInterest": "100", "dayNtlVlm": "5000000"}
 BOOK = {"coin": "ETH", "time": START, "levels": [
     [{"px": "3000", "sz": "100", "n": 1}, {"px": "2900", "sz": "100", "n": 1}],
     [{"px": "3001", "sz": "100", "n": 1}, {"px": "3100", "sz": "100", "n": 1}],
@@ -160,6 +160,7 @@ def main():
         bell = command("opening_bell", "--coin", "ETH", "--json", "--base-url", base)
         assert bell["mode"] == "read-only" and bell["coin"] == "ETH" and bell["network"] == "custom"
         assert bell["prices"]["mark"] == "3001"
+        assert Decimal(bell["funding"]["hourly_pct"]) == Decimal("0.00125") and Decimal(bell["funding"]["annualized_simple_pct"]) == Decimal("10.95")
         checked += 1
         before = len(requests)
         found = command("opening_bell", "--find", "tsla", "--json", "--base-url", base)

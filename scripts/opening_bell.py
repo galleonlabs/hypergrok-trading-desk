@@ -37,12 +37,12 @@ BANDS_BPS = (5, 10, 25)
 # resolution was asked for. At full resolution twenty levels stop a few bps from
 # the mid on a liquid perp - about 8 on ETH, under 3 on BTC - so the wider bands
 # are cut off rather than measured. `nSigFigs` buckets the same book into coarser
-# prices and pushes the page out past 25 bps, at the cost of moving a band edge by
-# up to one bucket, so every band is read from the finest page that reaches it
-# (the method `hyperliquid-market-data` gives the Market Analyst).
+# prices and pushes the page out past 25 bps. A bucket that crosses a band edge is
+# left out, so a coarse page reads low; every band is therefore read from the
+# finest page that reaches it. A pair is `nSigFigs` with its `mantissa` step.
 LEVEL_CAP = 20
 FULL_PRECISION = "full precision"
-COARSER_RESOLUTIONS = (4, 3)
+COARSER_RESOLUTIONS = ((5, 2), (5, 5), 4, 3)
 
 
 def post_info(base_url: str, payload: dict, timeout: float = 15.0, user_agent: str = USER_AGENT):
@@ -104,8 +104,21 @@ def covers(levels: list[dict], reach: Decimal, band_bps: int) -> bool:
     return len(levels) < LEVEL_CAP or Decimal(band_bps) <= reach
 
 
-def resolution_label(n_sig_figs: int | None) -> str:
-    return FULL_PRECISION if n_sig_figs is None else f"{n_sig_figs} sig figs"
+def resolution_label(resolution) -> str:
+    if resolution is None:
+        return FULL_PRECISION
+    if isinstance(resolution, tuple):
+        return f"{resolution[0]} sig figs x{resolution[1]}"
+    return f"{resolution} sig figs"
+
+
+def book_fixture(coin: str, resolution) -> str:
+    """`l2Book-ETH.json`, `l2Book-ETH-5sf-2.json`, `l2Book-ETH-4sf.json`."""
+    if resolution is None:
+        return f"l2Book-{coin}.json"
+    if isinstance(resolution, tuple):
+        return f"l2Book-{coin}-{resolution[0]}sf-{resolution[1]}.json"
+    return f"l2Book-{coin}-{resolution}sf.json"
 
 
 def read_levels(payload, coin: str) -> list[list[dict]]:
@@ -168,7 +181,9 @@ def measures(views: list[dict], band_bps: int) -> bool:
 def request_book(base_url: str, coin: str, n_sig_figs: int | None, timeout: float,
                  user_agent: str = USER_AGENT) -> dict:
     payload = {"type": "l2Book", "coin": coin}
-    if n_sig_figs is not None:
+    if isinstance(n_sig_figs, tuple):
+        payload["nSigFigs"], payload["mantissa"] = n_sig_figs
+    elif n_sig_figs is not None:
         payload["nSigFigs"] = n_sig_figs
     return post_info(base_url, payload, timeout, user_agent)
 
@@ -193,7 +208,7 @@ def load_books(directory: str, coin: str) -> list[tuple[int | None, dict]]:
     """The fixture equivalent of `fetch_books`; coarser pages are optional files."""
     pages = [(None, load_fixture(directory, "l2Book", coin))]
     for n_sig_figs in COARSER_RESOLUTIONS:
-        path = os.path.join(directory, f"l2Book-{coin}-{n_sig_figs}sf.json")
+        path = os.path.join(directory, book_fixture(coin, n_sig_figs))
         if os.path.exists(path):
             pages.append((n_sig_figs, read_json(path)))
     return pages
@@ -431,7 +446,7 @@ def render(snapshot: dict) -> str:
             f"  {LEVEL_CAP} levels a side stop short of the wider bands, so the book was re-read at"
             f" {' then '.join(page['resolution'] for page in pages[1:])}."
         )
-        lines.append("  A coarser page buckets prices, so its band edges move by up to one bucket.")
+        lines.append("  A coarser page groups prices and leaves out a group that crosses the band edge, so it can read low.")
     if any(not row[side] for row in book["depth"].values() for side in ("bid_complete", "ask_complete")):
         reach = {side: max(Decimal(page["reach_bps"][side]) for page in pages) for side in ("bid", "ask")}
         lines.append(

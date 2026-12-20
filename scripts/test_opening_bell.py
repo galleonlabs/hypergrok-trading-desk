@@ -232,17 +232,42 @@ class OpeningBellTest(unittest.TestCase):
         self.assertFalse(opening_bell.measures([capped], max(opening_bell.BANDS_BPS)))
         self.assertTrue(opening_bell.measures([capped, reaching], max(opening_bell.BANDS_BPS)))
 
+    def test_book_is_paged_coarser_one_step_at_a_time(self):
+        with patch.object(opening_bell, "post_info", return_value=capped_book()) as request:
+            pages = opening_bell.fetch_books("ETH", "https://example.invalid", 1)
+        asked = [{key: call.args[1][key] for key in ("nSigFigs", "mantissa") if key in call.args[1]} for call in request.call_args_list]
+        self.assertEqual(asked, [{}, {"nSigFigs": 5, "mantissa": 2}, {"nSigFigs": 5, "mantissa": 5}, {"nSigFigs": 4}, {"nSigFigs": 3}])
+        self.assertEqual([resolution for resolution, _ in pages], [None, (5, 2), (5, 5), 4, 3])
+
+    def test_band_is_read_from_the_finest_page_that_reaches_it(self):
+        book = opening_bell.build_snapshot(META, [(None, capped_book()), ((5, 2), page("0.2", "4")), (4, coarse_book())], "ETH", "fixture")["book"]
+        self.assertEqual([book["depth"][band]["bid_source"] for band in ("5", "10", "25")],
+                         ["full precision", "5 sig figs x2", "4 sig figs"])
+
+    def test_headline_figures_match_their_inputs(self):
+        snapshot = opening_bell.build_snapshot(META, [(None, BOOK)], "ETH", "fixture")
+        close = lambda value, expected: self.assertAlmostEqual(float(value), expected, places=9)
+        close(snapshot["prices"]["change_24h_pct"], (2001 / 1900 - 1) * 100)
+        close(snapshot["funding"]["hourly_pct"], 0.001)
+        close(snapshot["funding"]["annualized_simple_pct"], 0.001 * 24 * 365)
+        close(snapshot["activity"]["open_interest_usd"], 100 * 2001)
+        close(snapshot["book"]["spread_bps"], 1 / 2000.5 * 10_000)
+        text = opening_bell.render(snapshot)
+        for shown in ("+5.32%", "+0.00100%/h", "+8.76% annualized", "4.999 bps"):
+            self.assertIn(shown, text)
+
     def test_fixture_dir_loads_coarser_pages_when_present(self):
         with tempfile.TemporaryDirectory() as directory:
             for name, payload in (
                 ("metaAndAssetCtxs.json", META),
                 ("l2Book-ETH.json", capped_book()),
+                ("l2Book-ETH-5sf-2.json", capped_book()),
                 ("l2Book-ETH-4sf.json", coarse_book()),
             ):
                 with open(os.path.join(directory, name), "w", encoding="utf-8") as handle:
                     json.dump(payload, handle)
             pages = opening_bell.load_books(directory, "ETH")
-            self.assertEqual([resolution for resolution, _ in pages], [None, 4])
+            self.assertEqual([resolution for resolution, _ in pages], [None, (5, 2), 4])
 
     def test_null_book_is_reported_not_raised_as_a_traceback(self):
         # `l2Book` answers `null` for a coin or resolution it cannot page.

@@ -39,6 +39,7 @@ from cli_contract import (
 from opening_bell import (
     COARSER_RESOLUTIONS,
     FULL_PRECISION,
+    book_fixture,
     decimal,
     perp_context,
     read_json,
@@ -168,8 +169,7 @@ def price_stop(entry: Decimal, stop: Decimal, equity: Decimal, risk_pct: Decimal
 
 def fixture_reader(directory: str, coin: str):
     def read(n_sig_figs):
-        name = f"l2Book-{coin}.json" if n_sig_figs is None else f"l2Book-{coin}-{n_sig_figs}sf.json"
-        path = os.path.join(directory, name)
+        path = os.path.join(directory, book_fixture(coin, n_sig_figs))
         return read_json(path) if os.path.exists(path) else None
     return read
 

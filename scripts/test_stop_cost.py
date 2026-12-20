@@ -63,6 +63,7 @@ class StopCostTest(unittest.TestCase):
         self.assertEqual(cents(priced["fees_per_unit"]), Decimal("2.65"))
         self.assertEqual(cents(priced["stressed_distance"]), Decimal("105.65"))
         self.assertEqual(priced["stressed_stop"]["size"], Decimal("0.4827"))
+        self.assertEqual(priced["stressed_stop"]["notional"], Decimal("1448.10"))
         self.assertEqual(cents(priced["stressed_stop"]["loss_if_triggered"]), Decimal("51.00"))
         self.assertEqual(priced["drawn_stop"]["size"], Decimal("0.5100"))
         self.assertEqual(cents(priced["drawn_stop"]["loss_if_triggered"]), Decimal("53.88"))

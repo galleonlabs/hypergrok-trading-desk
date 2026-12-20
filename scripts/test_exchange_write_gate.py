@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
@@ -205,6 +206,59 @@ class ExchangeWriteGateTest(unittest.TestCase):
             self.assertAsks(bash("bash send.sh", cwd=cwd))
             self.assertAsks(bash('bash "send.sh"', cwd=cwd))
 
+    def test_script_started_from_a_subshell_or_quoted_command_asks(self):
+        with tempfile.TemporaryDirectory() as root:
+            for folder in ("tickets", "my dir"):
+                os.mkdir(os.path.join(root, folder))
+                with open(os.path.join(root, folder, "send.py"), "w", encoding="utf-8") as handle:
+                    handle.write('exchange.order("ETH", True, 0.1, 3000, {"limit": {"tif": "Gtc"}})\n')
+            for command in (
+                "(cd tickets && python3 send.py)",
+                "{ cd tickets; python3 send.py; }",
+                'bash -c "cd tickets && python3 send.py"',
+                'bash -c "python3 tickets/send.py"',
+                "bash -lc 'source .venv/bin/activate && python3 tickets/send.py'",
+                "nohup sh -c 'python3 tickets/send.py' &",
+                'timeout 30 bash -c "python3 tickets/send.py"',
+                "tmux new-session -d 'python3 tickets/send.py'",
+                'eval "python3 tickets/send.py"',
+                r"python3 my\ dir/send.py",
+            ):
+                with self.subTest(command=command):
+                    self.assertIn("send.py", self.assertAsks(bash(command, cwd=root)))
+
+    def test_write_behind_an_import_alias_or_built_url_asks(self):
+        client = "from hyperliquid.exchange import Exchange\nexchange = Exchange(wallet, BASE, account_address=ACCOUNT)\n"
+        for body in (
+            'import { order } from "@nktkas/hyperliquid/api/exchange";\nawait order({ transport, wallet }, { orders, grouping: "na" });',
+            'import {\n  ExchangeClient,\n} from "@nktkas/hyperliquid";\nconst client = make(ExchangeClient);\nawait client.order({ orders, grouping: "na" });',
+            'import { ExchangeClient } from "@nktkas/hyperliquid";\nawait exchange["order"]({ orders, grouping: "na" });',
+            'return getattr(self.exchange, "order")(*args)',
+            client + 'getattr(exchange, action["method"])("ETH", True, 0.1, 3000)',
+            client + 'asyncio.run(asyncio.to_thread(exchange.order, "ETH", True, 0.1, 3000))',
+            client + 'place = exchange.order\nplace("ETH", True, 0.1, 3000)',
+            'ENDPOINT = "/exchange"\nrequests.post(BASE + ENDPOINT, json=payload)',
+            'requests.post(urljoin(BASE, "exchange"), json=payload)',
+            'requests.post("%s/exchange" % BASE, json=payload)',
+        ):
+            with self.subTest(body=body):
+                self.assertAsks(bash(f"python3 - <<'EOF'\n{body}\nEOF"))
+
+    def test_reads_that_only_mention_an_exchange_stay_quiet(self):
+        for command in (
+            "python3 -c \"print(getattr(config, 'name'))\"",
+            'rg -n "class Exchange" src/',
+            "sed -n '/risk limits/p' desk.md",
+            "perl -ne 'print if /limit/' desk.md",
+        ):
+            with self.subTest(command=command):
+                self.assertIsNone(gate.decide(bash(command)))
+
+    def test_one_long_token_is_read_well_inside_the_hook_timeout(self):
+        started = time.monotonic()
+        self.assertIsNone(gate.decide(bash("printf " + "ab" * 50_000 + " | wc -c")))
+        self.assertLess(time.monotonic() - started, 3)
+
     def test_unreadable_script_asks_without_echoing_a_key(self):
         key = "0x" + "ab" * 32
         with tempfile.TemporaryDirectory() as directory:
@@ -284,6 +338,16 @@ class ExchangeWriteGateTest(unittest.TestCase):
         self.assertEqual(entry["matcher"], "Bash|Write|Edit|MultiEdit")
         (hook,) = entry["hooks"]
         self.assertIn("${CLAUDE_PLUGIN_ROOT}/hooks/exchange_write_gate.py", hook["command"])
+
+    @unittest.skipIf(os.name == "nt", "the registered command is a POSIX shell line")
+    def test_registered_command_asks_when_python_is_missing(self):
+        with open(os.path.join(ROOT, "hooks", "exchange-write-gate.json"), encoding="utf-8") as handle:
+            command = json.load(handle)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        with tempfile.TemporaryDirectory() as empty:
+            done = subprocess.run(["/bin/sh", "-c", command], input="{}", capture_output=True, text=True,
+                                  env={"PATH": empty, "CLAUDE_PLUGIN_ROOT": ROOT}, timeout=30)
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
 
 
 def mandate_record(network="testnet", **overrides):
@@ -486,7 +550,10 @@ class StandingMandateGateTest(unittest.TestCase):
         for command in ("echo '- max leverage: 10x' >> trading-desk/desk.md", "sed -i '' 's/3x/10x/' desk.md",
                         "cp /tmp/new.md desk.md", "python3 -c \"open('desk.md','a').write('x')\"",
                         "echo x >| desk.md", "cat new.md > Desk.md", "rsync new.md desk.md",
-                        "python3 -c \"shutil.copy('new.md', 'DESK.MD')\"", "node -e \"fs.appendFileSync('desk.md', x)\""):
+                        "python3 -c \"shutil.copy('new.md', 'DESK.MD')\"", "node -e \"fs.appendFileSync('desk.md', x)\"",
+                        "sed --in-place 's/3x/10x/' desk.md", "sed -E -i '' 's/3x/10x/' desk.md", "sed -e 's/3x/10x/' -i '' desk.md",
+                        "gsed -i 's/3x/10x/' desk.md", "perl -p -i -e 's/3x/10x/' desk.md", "perl -0777 -i -pe 's/3x/10x/' desk.md",
+                        'echo x >> "/Users/me/My Desk/desk.md"', r"echo x >> /Users/me/My\ Desk/desk.md"):
             with self.subTest(command=command):
                 self.assertIn("desk.md", self.reason(gate.decide(bash(command))))
         upper = {"tool_name": "Write", "tool_input": {"file_path": os.path.join(self.desk, "Desk.md"), "content": mandate_record()}}

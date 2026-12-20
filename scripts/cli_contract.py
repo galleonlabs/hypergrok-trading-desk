@@ -80,13 +80,11 @@ def failure_text(exc):
 
 
 def price(value: Decimal) -> str:
-    """Two decimals from 1 up; four significant figures, never an exponent, below."""
+    """Five significant figures, as the exchange quotes, with at least two decimals and never an exponent."""
     if value == 0:
         return "0.00"
-    if abs(value) >= 1:
-        return f"{value:,.2f}"
-    rounded = value.quantize(Decimal(1).scaleb(value.adjusted() - 3)).normalize()
-    return f"{rounded:.2f}" if rounded.as_tuple().exponent > -2 else f"{rounded:f}"
+    rounded = value.quantize(Decimal(1).scaleb(min(value.adjusted() - 4, -2))).normalize()
+    return f"{rounded:,.2f}" if rounded.as_tuple().exponent > -2 else f"{rounded:,f}"
 
 
 def market_selection(parser, coin, dex):

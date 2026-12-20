@@ -406,8 +406,8 @@ class GeneratedStopCostTest(unittest.TestCase):
             shown = stop_cost.price(value)
             self.assertRegex(shown, r"^[0-9][0-9,]*\.[0-9]+$", case)
             printed = Decimal(shown.replace(",", ""))
-            # Two decimals from 1 up; four significant figures below.
-            tolerance = Decimal("0.005") if value >= 1 else Decimal(1).scaleb(value.adjusted() - 3) / 2
+            # Five significant figures, and never coarser than a cent.
+            tolerance = Decimal(1).scaleb(min(value.adjusted() - 4, -2)) / 2
             self.assertLessEqual(abs(printed - value), tolerance, case)
 
 

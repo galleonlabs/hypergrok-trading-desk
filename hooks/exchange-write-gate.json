@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/exchange_write_gate.py\"",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/exchange_write_gate.py\" || printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"HyperGrok: the exchange write gate could not run. Is python3 installed?\"}}'",
             "timeout": 10
           }
         ]

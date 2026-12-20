@@ -67,6 +67,12 @@ def mapping(value, field: str) -> dict:
     return value
 
 
+def listing(value, field: str) -> list:
+    if not isinstance(value, list):
+        raise ValueError(f"{field} is not a list")
+    return value
+
+
 def dex_names(payload) -> list[str]:
     """`perpDexs` lists `null` for the main DEX, then each builder DEX."""
     if not isinstance(payload, list) or not payload or payload[0] is not None:
@@ -199,10 +205,10 @@ def build_report(raw: dict, address: str, network: str, base_url: str) -> dict:
             "total_ntl_pos": str(decimal(summary.get("totalNtlPos"), "totalNtlPos")),
             "total_margin_used": str(decimal(summary.get("totalMarginUsed"), "totalMarginUsed")),
             "withdrawable": str(decimal(state.get("withdrawable"), "withdrawable")),
-            "positions": [position(entry) for entry in state.get("assetPositions") or []],
+            "positions": [position(entry) for entry in listing(state.get("assetPositions"), "assetPositions")],
         })
     balances, spot_usd = [], Decimal(0)
-    for entry in raw["spot"].get("balances") or []:
+    for entry in listing(raw["spot"].get("balances"), "spot balances"):
         entry = mapping(entry, "spot balance")
         total = decimal(entry.get("total"), "spot total")
         if total == 0:

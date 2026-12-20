@@ -111,13 +111,13 @@ _METHODS = "|".join(WRITE_METHODS)
 # any name (the TypeScript SDK's own examples call theirs `client`), so every
 # write method asks.
 SDK_WRITE_RE = re.compile(
-    r"\b(?:\w*exch\w*|ex|hl)\s*\.\s*(" + _METHODS + r")\s*\(",
+    r"\b(?:\w*exch\w*|ex|hl)\s*[?!]?\.\s*(" + _METHODS + r")\b\s*(?:[(,)\n;]|$)",
     re.IGNORECASE,
 )
-EXCHANGE_CLIENT_RE = re.compile(r"\bExchange(?:Client)?\s*\(|\bimport\b[^\n;]*\bExchange(?:Client)?\b")
-ANY_RECEIVER_WRITE_RE = re.compile(r"\.\s*(" + _METHODS + r")\s*\(", re.IGNORECASE)
+EXCHANGE_CLIENT_RE = re.compile(r"\bExchange(?:Client)?\s*\(|\bimport\b(?:[^\n;]*|\s*[({][^)}]*)\bExchange(?:Client)?\b")
+ANY_RECEIVER_WRITE_RE = re.compile(r"(?:\.\s*|\[\s*[\"'`])(" + _METHODS + r")\b(?:[\"'`]\s*\])?\s*(?:[(,)]|$)", re.IGNORECASE | re.MULTILINE)
 GETATTR_WRITE_RE = re.compile(
-    r"""getattr\s*\(\s*\w+\s*,\s*["'](""" + _METHODS + r""")["']\s*\)\s*\(""",
+    r"""getattr\s*\(\s*(?:[\w.]+\s*,\s*["'](""" + _METHODS + r""")["']|[\w.]*exch\w*\s*,\s*(?!["']))""",
     re.IGNORECASE,
 )
 # A raw POST: the API host's /exchange path, or a base URL joined to it by a
@@ -126,7 +126,8 @@ GETATTR_WRITE_RE = re.compile(
 # Built from pieces so this file's own source is not itself an /exchange match.
 ENDPOINT_RE = re.compile(
     r"\.xyz(?::\d+)?" + r"/exchange\b|" + r"\}" + r"/exchange\b|" + r"\$\{?\w+\}?[\"']*" + r"/exchange\b|"
-    + r"[+(,]\s*[\"'`]" + r"/exchange[\"'`]",
+    + r"[+(,=:]\s*[\"'`]" + r"/exchange[\"'`]|%s" + r"/exchange\b|urljoin\([^)\n]*[\"']/?" + r"exchange[\"']|"
+    + r"[\"'`]@nktkas/hyperliquid/(?:esm/|script/)?api/" + r"exchange(?:/|[\"'`])",
     re.IGNORECASE,
 )
 # Signing an action by hand, or posting one through the SDKs' private or
@@ -147,12 +148,10 @@ ORDER_OPTION_RE = re.compile(
     r"""\b100_?000_?000\b|["'`]#\d+["'`]"""
 )
 _SCRIPT_EXT = r"py|ts|mts|cts|js|mjs|cjs|sh|bash|zsh"
-SCRIPT_RE = re.compile(
-    rf"""(?:"([^"\n]+\.(?:{_SCRIPT_EXT}))"|'([^'\n]+\.(?:{_SCRIPT_EXT}))'|([\w./~-]+\.(?:{_SCRIPT_EXT}))\b)""",
-    re.IGNORECASE,
-)
+QUOTED_SCRIPT_RE = re.compile(rf"""["']([^"'\n]+\.(?:{_SCRIPT_EXT}))["']""", re.IGNORECASE)
+BARE_SCRIPT_RE = re.compile(rf"""(?<![\w./~\\-])((?:[\w./~-]|\\[^\w\n])+\.(?:{_SCRIPT_EXT}))\b""", re.IGNORECASE)
 CD_RE = re.compile(
-    r"""(?:^|&&|\|\||;|\n)\s*cd\s+("[^"\n]+"|'[^'\n]+'|~?[^\s;&|]+)"""
+    r"""(?:^|&&|\|\||[;\n({"'])\s*cd\s+("[^"\n]+"|'[^'\n]+'|~?[^\s;&|)"']+)"""
 )
 KEY_RE = re.compile(r"0x[0-9a-fA-F]{64}")
 # Writes a standing mandate may cover. Everything else in WRITE_METHODS asks.
@@ -171,7 +170,8 @@ TICKET_RE = re.compile(r"\b(HG-\d{8}-\d{2})(?:-[A-Z]+)?\b")
 # The record's name is matched without case: macOS and Windows file systems open
 # `Desk.md` and `DESK.MD` as the same file.
 DESK_RECORD_WRITE_RE = re.compile(
-    r">>?\|?\s*['\"]?[^\s&|;'\"]*(?i:desk\.md)|\btee\b|\bsed\s+-[a-zA-Z]*i|\bperl\s+-[a-zA-Z]*i|"
+    r">>?\|?\s*(?:\"[^\"\n]*|'[^'\n]*|(?:\\.|[^\s&|;'\"\\])*)(?i:desk\.md)|\btee\b|"
+    r"\bg?sed\b[^|;&\n]*\s(?:-[a-zA-Z]*i|--in-place)|\bperl\b[^|;&\n]*\s-[a-zA-Z0-9]*i|"
     r"\b(?:mv|cp|rm|truncate|ln|dd|install|rsync)\s|open\s*\(|write_text|writeFile|appendFile|os\.replace|os\.rename|shutil\."
 )
 EDIT_TOOLS = ("Write", "Edit", "MultiEdit")
@@ -196,7 +196,7 @@ def _sdk_writes(text):
 def find_write(text):
     match = next(_sdk_writes(text), None) or GETATTR_WRITE_RE.search(text)
     if match:
-        return match.group(1)
+        return match.group(1) or "a computed exchange method"
     if ENDPOINT_RE.search(text):
         return "a POST to /exchange"
     if RAW_SIGN_RE.search(text):
@@ -372,8 +372,9 @@ def ask(reason):
 
 def script_tokens(command):
     tokens = []
-    for match in SCRIPT_RE.finditer(command):
-        token = next(part for part in match.groups() if part)
+    matches = [*QUOTED_SCRIPT_RE.finditer(command), *BARE_SCRIPT_RE.finditer(command)]
+    for match in matches:
+        token = re.sub(r"\\(.)", r"\1", match.group(1))
         if token not in tokens:
             tokens.append(token)
     return tokens

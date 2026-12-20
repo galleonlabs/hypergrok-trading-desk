@@ -387,7 +387,7 @@ def suspended_today(desk_root: str, today: dt.date) -> bool:
     try:
         with open(path, encoding="utf-8") as handle:
             return any(SUSPENSION_RE.search(line) for line in handle)
-    except OSError:
+    except FileNotFoundError:  # any other read failure must not lift a suspension
         return False
 
 

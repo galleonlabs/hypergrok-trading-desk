@@ -1,6 +1,13 @@
-# HyperGrok
+<h1>
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/opening-bell-mobile.svg">
+  <img src="assets/opening-bell.svg" width="100%" alt="HyperGrok">
+</picture>
+</h1>
 
-HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take each trade from your idea through evidence, risk sign-off, your approval, one send and review. It starts on public market data with no keys. Trading needs your own Hyperliquid API wallet, which cannot withdraw, and by default every order waits for a ticket you approve.
+HyperGrok is a Hyperliquid trading desk for AI agents. Ask for a market brief with no keys. Seven roles share the work, from checking the order book to reviewing a trade. Only the Execution Trader can send an order.
+
+Trading requires your own Hyperliquid API wallet, which cannot withdraw funds. By default, you approve each ticket before it goes to the exchange.
 
 [Setup](#start) · [Supported tools](#other-runtimes) · [Trading controls](#trading-controls) · [Product page](https://andrewwilkinson.io/tools/hypergrok/) · [Releases](https://github.com/galleonlabs/hypergrok-trading-desk/releases)
 
@@ -18,10 +25,13 @@ For an agent or shell pipeline, add `--json`. Run `python3 scripts/opening_bell.
 
 Opening Bell reads price, funding, open interest, spread and depth from Hyperliquid’s public `/info` endpoint. It needs Python 3.9 or later and no wallet or API key.
 
-<picture>
-  <source media="(max-width: 600px)" srcset="assets/eth-depth-mobile.svg">
-  <img src="assets/eth-depth.svg" width="800" alt="Recorded ETH book depth on Hyperliquid. Bids and asks within 5 basis points of mid were $2.18M and $3.21M, within 10 were $6.58M and $5.11M, and within 25 were $15.83M and $16.52M.">
-</picture>
+| Distance from mid | Bids | Asks |
+| ---: | ---: | ---: |
+| 5 bp | $2.18M | $3.21M |
+| 10 bp | $6.58M | $5.11M |
+| 25 bp | $15.83M | $16.52M |
+
+[ETH perpetual snapshot](https://github.com/galleonlabs/hypergrok-trading-desk/blob/9061f76f5c936d44a8041bdddccfdf7d81857adb/assets/opening-bell.gif) at a mid price of $1,477.65.
 
 Recorded on 13 December 2026 at 17:59 UTC. The 25 bp band uses a coarser order book, so its edge can shift by one price bucket. Run the command for a fresh snapshot.
 
@@ -147,10 +157,10 @@ Listed on the [HypurrCollective ecosystem map](https://www.hypurr.co/ecosystem-p
 
 ## Help and updates
 
-- **Releases:** GitHub **Watch → Custom → Releases**, or the [release page](https://github.com/galleonlabs/hypergrok-trading-desk/releases).
-- **Setup help:** the [FAQ](docs/FAQ.md), then [Discussions](https://github.com/galleonlabs/hypergrok-trading-desk/discussions). Share your runtime, release and failing command; keep keys and account details out.
-- **Bugs:** [open an issue](https://github.com/galleonlabs/hypergrok-trading-desk/issues/new/choose) with a reproduction and sanitized output.
-- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md), the [fork review](docs/FORK_REVIEW.md) and the [community guidelines](CODE_OF_CONDUCT.md).
+- Releases: GitHub **Watch → Custom → Releases**, or the [release page](https://github.com/galleonlabs/hypergrok-trading-desk/releases).
+- Setup help: the [FAQ](docs/FAQ.md), then [Discussions](https://github.com/galleonlabs/hypergrok-trading-desk/discussions). Share your runtime, release and failing command; keep keys and account details out.
+- Bugs: [open an issue](https://github.com/galleonlabs/hypergrok-trading-desk/issues/new/choose) with a reproduction and sanitized output.
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md), the [fork review](docs/FORK_REVIEW.md) and the [community guidelines](CODE_OF_CONDUCT.md).
 
 ## What HyperGrok is not
 

@@ -34,7 +34,7 @@ RESOURCES = (
     "docs/RESEARCH_DATASETS.md", "docs/STANDING_MANDATE.md", "docs/STOP_COST.md", "docs/hyperliquid-claude-code.md",
     "docs/hyperliquid-codex.md", "docs/hyperliquid-cursor.md", "docs/hyperliquid-gemini-cli.md",
     "docs/hyperliquid-grok-build.md",
-    "assets/eth-depth.svg", "assets/eth-depth-mobile.svg",
+    "assets/opening-bell.svg", "assets/opening-bell-mobile.svg",
     "hooks/exchange-write-gate.json", "hooks/exchange_write_gate.py",
 )
 SCRIPTS = (

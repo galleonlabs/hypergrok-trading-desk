@@ -16,10 +16,10 @@ A mandate needs something outside the model that refuses exchange writes the man
 | --- | --- | --- | --- |
 | Claude Code | A `claude -p` run started by your own scheduler, or `/loop` in a local session nobody is watching | The HyperGrok plugin enabled, with its hook; `HYPERGROK_DESK_ROOT` set to the desk directory in the environment Claude Code starts with; a narrow Bash allow rule for your send script; no `--bare` (it skips plugin hooks) and no bypass-permissions mode (Claude Code's docs do not say whether a hook's ask still holds there) | Yes, for order, cancel, modify and leverage writes the hook can match to the mandate. Every other write still asks. In `claude -p` a prompt nobody can answer is denied |
 | Grok Bot | A routine running a Bot while you are away | Not applicable | No. Its Auto-review **Ask first** rule cannot read `desk.md`. Turning that rule off would leave nothing outside the Bots enforcing the mandate, so per-ticket approval stays |
-| Cursor | Not applicable | Not applicable | No. HyperGrok ships no Cursor check that reads the mandate |
+| Grok Build app (formerly Cursor) | Not applicable | Not applicable | No. HyperGrok ships no check there that reads the mandate |
 | Codex | Not applicable | Not applicable | No. HyperGrok ships no Codex check that reads the mandate |
 | Gemini CLI | Not applicable | Not applicable | No. HyperGrok ships no Gemini CLI check that reads the mandate |
-| Grok Build | Not applicable | Not applicable | No. HyperGrok ships no Grok Build check that reads the mandate |
+| Grok Build terminal | Not applicable | Not applicable | No. HyperGrok ships no check there that reads the mandate |
 
 Claude Code's cloud scheduled tasks do not load plugins installed in your user settings, so the hook is absent there and they are not supported. For desktop scheduled tasks, Claude Code's docs do not say whether plugin hooks run. Treat them as unsupported until you have seen the hook ask in one.
 
@@ -115,7 +115,7 @@ HyperGrok sends no notifications. In an unattended run, an alert is the run's ou
 3. Make the send script pass its network endpoint or SDK constant (`constants.TESTNET_API_URL` or `constants.MAINNET_API_URL`) to every `Exchange(...)` it builds, or `isTestnet` to every TypeScript `HttpTransport(...)` or `WebSocketTransport(...)`. The SDKs default to mainnet, so a client without an explicit network always asks. Name the mandate's account address and no other address. Pass the ticket id on the command line, for example `python3 tickets/send.py --ticket HG-20261116-03`.
 4. Add a narrow Bash allow rule for that script. A silent hook does not approve anything. Claude Code's own permission rules decide whether the command runs.
 
-The hook stays silent only when all of these hold: the mandate is in force for the network the write names; every write in the command and in the scripts it names is an order, cancel, modify or cross-margin leverage call (a leverage call that sets isolated margin asks); every Exchange or transport construction names its network; the write names the mandate's account and no other address; and the named ticket's proposal file has a last `RISK | ... | PASS` or `REJECT` line that is PASS, plus the current `authority:` line. Otherwise it asks, and says why.
+The hook stays silent only when all of these hold: the mandate is in force for the network the write names; every write in the command and in the scripts it names is an order, cancel, modify or cross-margin leverage call (a leverage call that sets isolated margin asks); every Exchange or transport construction names its network; the write names the mandate's account and no other address; and the named ticket's proposal file has a last `RISK | ... | PASS` or `REJECT` line that is PASS, plus the current `authority:` line. Otherwise it asks, and says why. Use Claude Code 2.1.314 or later: older versions do not run the hook on commands started by the Monitor tool.
 
 ## What the checks cannot prove
 

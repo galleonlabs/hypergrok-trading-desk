@@ -188,8 +188,8 @@ Only after the required native and role checks pass, say: "The desk is ready. As
 Use the guide for your runtime:
 
 - [Claude Code](docs/hyperliquid-claude-code.md): plugin skills, subagents and the exchange-write confirmation hook, which also checks an optional [standing mandate](docs/STANDING_MANDATE.md). Invoke `/hypergrok:desk-operating-model` explicitly; `rules/` is not a Claude Code plugin component.
-- [Cursor](docs/hyperliquid-cursor.md): skills, role profiles and the declared desk rules.
-- [Grok Build](docs/hyperliquid-grok-build.md): skills and agent directories; rule loading remains unverified.
+- [Grok Build app, formerly Cursor](docs/hyperliquid-cursor.md): skills, role profiles and the declared desk rules.
+- [Grok Build terminal](docs/hyperliquid-grok-build.md): skills and agents; the desk rules are not a plugin component there.
 - [Codex](docs/hyperliquid-codex.md): skills, with role prompts run as labelled passes.
 - [Gemini CLI](docs/hyperliquid-gemini-cli.md): skills and `GEMINI.md`, with role prompts run as labelled passes.
 

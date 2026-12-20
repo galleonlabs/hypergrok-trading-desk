@@ -2,7 +2,7 @@
 
 No shared template is published. Grok Bot users install from the [pinned setup prompt](../README.md#start), which reads the same tagged instructions.
 
-A share link stops working when the Bot that published it is removed, and three links were lost that way between November and December 2026. `template/grok-bot.json` is kept in step with each release, at status `ready-to-publish`, so that a template can be published again on purpose. Receipts for the earlier shares are in [an earlier version of this page](https://github.com/galleonlabs/hypergrok-trading-desk/blob/57d4d7b2f6ccd194a451dc2d70620ffe690cce44/docs/GROK_BOT_TEMPLATE.md).
+A share link stops working when the Bot that published it is removed, and three links were lost that way between November and December 2026. Some shares of releases 1.4 to 1.7 still open; do not add them, because they install superseded instructions. `template/grok-bot.json` is kept in step with each release, at status `ready-to-publish`, so that a template can be published again on purpose. Receipts for the earlier shares are in [an earlier version of this page](https://github.com/galleonlabs/hypergrok-trading-desk/blob/57d4d7b2f6ccd194a451dc2d70620ffe690cce44/docs/GROK_BOT_TEMPLATE.md).
 
 ## What a share carries
 

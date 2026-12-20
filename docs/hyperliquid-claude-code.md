@@ -21,8 +21,8 @@ Then start with the desk's operating model:
 
 + **Seventeen skills**: the bootstrap, Hyperliquid setup, market data, account state, orders, positions, WebSocket feeds, advanced actions and a compact API reference, plus the desk skills for the operating model, the trade lifecycle, risk limits and sizing, execution, monitoring, post-trade review, incidents and the strategy lab.
 + **Seven roles as subagents** from `agents/`: Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader and Trade Reviewer. Only the Execution Trader writes to the exchange.
-+ **The desk process** from `desk-operating-model`: load it before delegating work. The repository's `rules/` directory is declared for Cursor; Claude Code does not automatically load it as a plugin component.
-+ **An exchange-write hook.** Claude Code asks for confirmation when a Bash command or a named script matches a Hyperliquid write. The hook does not follow imports or cover every possible route, and it cannot bind a send to a ticket. It supplements the ticket process and verified native approval coverage.
++ **The desk process** from `desk-operating-model`: load it before delegating work. The repository's `rules/` directory is declared for the Grok Build app; Claude Code does not automatically load it as a plugin component.
++ **An exchange-write hook.** Claude Code asks for confirmation when a shell command or a script it names matches a Hyperliquid write. It needs `python3`, and Claude Code 2.1.314 or later to cover commands the Monitor tool starts. If it cannot run or takes over ten seconds, the command is blocked. `claude --bare` skips plugin hooks. The hook does not follow imports or cover every possible route, and it cannot bind a send to a ticket. It supplements the ticket process and verified native approval coverage.
 + **Optional standing mandate.** Claude Code is the one runtime where HyperGrok honours a [standing mandate](STANDING_MANDATE.md): a block you write yourself in `desk.md` with your network, account, markets and limits. With `HYPERGROK_DESK_ROOT` set and the mandate valid, the hook stays silent for order, cancel, modify and leverage writes it can match to the mandate and to a ticket with a Risk PASS. It keeps asking for everything else. A silent hook does not approve anything: your Claude Code permission rules still decide.
 
 ## First run, no keys
@@ -44,6 +44,6 @@ Perpetual futures can liquidate an account. HyperGrok is documentation and instr
 ## More
 
 + [README](../README.md) and [how the desk works](ARCHITECTURE.md)
-+ Other tools: [Cursor](hyperliquid-cursor.md) · [Codex](hyperliquid-codex.md) · [Gemini CLI](hyperliquid-gemini-cli.md) · [Grok Build](hyperliquid-grok-build.md) · Grok Bot: [README Start](../README.md#start)
++ Other tools: [Grok Build app](hyperliquid-cursor.md) · [Codex](hyperliquid-codex.md) · [Gemini CLI](hyperliquid-gemini-cli.md) · [Grok Build terminal](hyperliquid-grok-build.md) · Grok Bot: [README Start](../README.md#start)
 + [FAQ](FAQ.md)
-+ [Claude Code plugin reference](https://code.claude.com/docs/en/plugins-reference)
++ [Claude Code plugin reference](https://code.claude.com/docs/en/plugins/manifest-reference)

@@ -4,7 +4,7 @@
 The release contains seven role profiles, seventeen skills and read-only Python tools. In Grok Bot, setup builds seven Bots, a six-Bot Trading Floor and a desk record. Other runtimes load the roles as subagents or labelled passes. Ask for a market brief, a sized ticket, a backtest or a review; each role reports its evidence.
 
 **What do I need to start?**
-For a terminal demo, run the [keyless Opening Bell](../README.md#try-it-now-no-keys) with Python 3. For Grok Bot, paste the [release-pinned setup prompt](../README.md#start) into your Bot. There is no shared template to add: Grok Bot share links stop working when their publishing Bot is removed, so the pinned prompt is the supported route. See [Grok Bot template](GROK_BOT_TEMPLATE.md).
+For a terminal demo, run the [keyless Opening Bell](../README.md#try-it-now-no-keys) with Python 3. For Grok Bot, paste the [release-pinned setup prompt](../README.md#start) into your Bot. There is no current shared template. Some shares of releases 1.4 to 1.7 still open in Grok Bot; do not add them, because they install superseded instructions. See [Grok Bot template](GROK_BOT_TEMPLATE.md).
 
 **What does the desk doctor inspect?**
 The release version, the SETUP tag pin, the presence of every published skill and role, each skill's bytes against the release manifest, the desk folders and record when `--desk-root` is set, and a public Hyperliquid `allMids` response. When it reads that record, a private-key label or a 32-byte hex key fails the check, and the doctor does not print the value. An account address, a commit or a bare hash still passes. It does not read environment variables, the secret store or account state, and it never calls the exchange write endpoint.
@@ -13,7 +13,7 @@ The release version, the SETUP tag pin, the presence of every published skill an
 Through a Hyperliquid API (agent) wallet you create in the Hyperliquid app and hand over through Grok Bot's secure secret card. It can place, modify and cancel orders. It cannot withdraw, bridge or send funds to another wallet. It can sign some moves inside your own account, such as perp-to-spot, sub-account, vault and staking transfers, but the desk never uses it for them: those stay with you in the app, alongside withdrawals and bridging.
 
 **How do I approve a trade?**
-The Risk Manager posts a ticket with an id like `HG-20260816-01`. You type `approve HG-20260816-01`. The phrase records your approval of that exact ticket. A separate Grok Bot Auto-review **Ask first** rule must cover the exchange write path, because Bots can also write chat messages. Setup verifies that control before provisioning an API wallet. No Bot may type, quote forward or infer your approval.
+The Risk Manager posts a ticket with an id like `HG-20260816-01`. You type `approve HG-20260816-01`. The phrase records your approval of that exact ticket. A separate Grok Bot Auto-review **Ask first** rule must cover the exchange write path, because Bots can also write chat messages. A model applies that rule, so treat it as a strong prompt and not a hard block. Setup verifies that control before provisioning an API wallet. No Bot may type, quote forward or infer your approval.
 
 **Where do the ideas come from?**
 From you. The Strategist turns your idea into rules and tests it on Hyperliquid history with fees, funding and an out-of-sample split; the desk then paper-trades it on testnet if you like. The Market and Research Analysts give you the picture; you decide.
@@ -43,7 +43,7 @@ The Execution Trader treats the result as unknown and does not resend. It checks
 Settings, General, Auto-review: add an **Ask first** rule for financial actions and for commands that call the Hyperliquid exchange endpoint. **Ask first** wins over **Allow automatically**.
 
 **Does it work outside Grok Bot?**
-Yes. Use the guide for [Claude Code](hyperliquid-claude-code.md), [Cursor](hyperliquid-cursor.md), [Grok Build](hyperliquid-grok-build.md), [Codex](hyperliquid-codex.md) or [Gemini CLI](hyperliquid-gemini-cli.md). The [runtime table](../README.md#other-runtimes) shows which roles, rules and hooks each loads. The ticket process and verified native approval requirement apply in all runtimes. Skills alone do not enforce exchange permissions.
+Yes. Use the guide for [Claude Code](hyperliquid-claude-code.md), the [Grok Build app, formerly Cursor](hyperliquid-cursor.md), the [Grok Build terminal](hyperliquid-grok-build.md), [Codex](hyperliquid-codex.md) or [Gemini CLI](hyperliquid-gemini-cli.md). The [runtime table](../README.md#other-runtimes) shows which roles, rules and hooks each loads. The ticket process and verified native approval requirement apply in all runtimes. Skills alone do not enforce exchange permissions.
 
 **<a id="token"></a>Does HyperGrok have a token?**
 HyperGrok has no token and will not launch one. Coins using the name were launched by third parties and are not part of this project.

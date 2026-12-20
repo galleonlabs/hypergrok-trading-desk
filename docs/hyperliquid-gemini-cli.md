@@ -16,7 +16,7 @@ Load `desk-operating-model` before asking the roles to act.
 
 + **Seventeen skills**: the bootstrap, Hyperliquid setup, market data, account state, orders, positions, WebSocket feeds, advanced actions and a compact API reference, plus the desk skills for the operating model, the trade lifecycle, risk limits and sizing, execution, monitoring, post-trade review, incidents and the strategy lab.
 + **`GEMINI.md`**, loaded every session. It names the roles and repeats the desk rule's approval paragraph word for word: analysis is not approval, and a send needs your exact approval phrase with the ticket id.
-+ **Roles as labelled passes.** This extension does not register the role files as native subagents. Run the seven roles in `agents/` as labelled passes using their system prompts. Only the Execution Trader pass writes to the exchange.
++ **Roles as labelled passes.** Gemini CLI skips the files in `agents/` because their frontmatter has keys it does not accept, so they do not become subagents. Run the seven roles in `agents/` as labelled passes using their system prompts. Only the Execution Trader pass writes to the exchange.
 
 The Claude Code exchange-write hook does not load in Gemini CLI.
 
@@ -39,5 +39,5 @@ Perpetual futures can liquidate an account. HyperGrok is documentation and instr
 ## More
 
 + [README](../README.md) and [how the desk works](ARCHITECTURE.md)
-+ Other tools: [Claude Code](hyperliquid-claude-code.md) · [Cursor](hyperliquid-cursor.md) · [Codex](hyperliquid-codex.md) · [Grok Build](hyperliquid-grok-build.md) · Grok Bot: [README Start](../README.md#start)
++ Other tools: [Claude Code](hyperliquid-claude-code.md) · [Grok Build app](hyperliquid-cursor.md) · [Codex](hyperliquid-codex.md) · [Grok Build terminal](hyperliquid-grok-build.md) · Grok Bot: [README Start](../README.md#start)
 + [FAQ](FAQ.md)

@@ -1,6 +1,6 @@
-# Hyperliquid trading desk for Grok Build
+# Hyperliquid trading desk for the Grok Build terminal
 
-HyperGrok turns Grok Build into a Hyperliquid trading desk: seven roles and seventeen agent skills for research, risk, execution and review. It is open source (MIT), starts read-only on public market data, and sends an order only for a ticket you approve by id with an API wallet you provide, which cannot withdraw. For the full seven-Bot desk with a shared Trading Floor, use [Grok Bot](../README.md#start).
+HyperGrok turns the Grok Build terminal (`grok`) into a Hyperliquid trading desk: seven roles and seventeen agent skills for research, risk, execution and review. It is open source (MIT), starts read-only on public market data, and sends an order only for a ticket you approve by id with an API wallet you provide, which cannot withdraw. For the full seven-Bot desk with a shared Trading Floor, use [Grok Bot](../README.md#start).
 
 ## Install
 
@@ -17,7 +17,7 @@ grok plugin marketplace add galleonlabs/hypergrok-trading-desk
 grok plugin install hypergrok --trust
 ```
 
-The installation format was tested with Grok Build 1.0.30 for an earlier release. A native installation of the current release has not been verified.
+On 2026-12-19, both routes installed the release that was current then with `grok` 1.0.98, which listed seventeen skills and seven agents. They have not been run on Grok Build 2.x.
 
 Load `desk-operating-model` before asking the roles to act.
 
@@ -26,7 +26,7 @@ Load `desk-operating-model` before asking the roles to act.
 + **Seventeen skills**: the bootstrap, Hyperliquid setup, market data, account state, orders, positions, WebSocket feeds, advanced actions and a compact API reference, plus the desk skills for the operating model, the trade lifecycle, risk limits and sizing, execution, monitoring, post-trade review, incidents and the strategy lab.
 + **Seven roles** from `agents/`: Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader and Trade Reviewer. Only the Execution Trader writes to the exchange.
 
-Grok Build reports the skills and agents directories; loading `rules/` is not verified, and the Claude Code exchange-write hook does not load. The desk's approval by ticket id still applies.
+The desk rules in `rules/` are not a Grok Build plugin component, and the Claude Code exchange-write hook does not load. The desk's approval by ticket id still applies.
 
 ## First run, no keys
 
@@ -47,5 +47,5 @@ Perpetual futures can liquidate an account. HyperGrok is documentation and instr
 ## More
 
 + [README](../README.md) and [how the desk works](ARCHITECTURE.md)
-+ Other tools: [Claude Code](hyperliquid-claude-code.md) · [Cursor](hyperliquid-cursor.md) · [Codex](hyperliquid-codex.md) · [Gemini CLI](hyperliquid-gemini-cli.md) · Grok Bot: [README Start](../README.md#start)
++ Other tools: [Claude Code](hyperliquid-claude-code.md) · [Grok Build app](hyperliquid-cursor.md) · [Codex](hyperliquid-codex.md) · [Gemini CLI](hyperliquid-gemini-cli.md) · Grok Bot: [README Start](../README.md#start)
 + [FAQ](FAQ.md)

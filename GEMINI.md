@@ -4,7 +4,7 @@ This extension adds HyperGrok's Hyperliquid trading desk: seventeen skills in `s
 
 Start with the `desk-operating-model` skill, the desk's constitution. Use `desk-trade-lifecycle` for any position change and load other skills only when the request needs them.
 
-The roles are Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader and Trade Reviewer. Gemini CLI does not register the files in `agents/` as subagents, so run each role as a labelled pass using its `agents/<role>.md` system prompt, and say which fallback is active. Only the Execution Trader sends to the Hyperliquid exchange endpoint, and only on a ticket with a Risk PASS and the user's approval by ticket id. Gemini CLI does not honour a standing mandate: HyperGrok ships no check here that reads one.
+The roles are Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader and Trade Reviewer. Gemini CLI skips the files in `agents/`, because their frontmatter has keys it does not accept, so run each role as a labelled pass using its `agents/<role>.md` system prompt, and say which fallback is active. Only the Execution Trader sends to the Hyperliquid exchange endpoint, and only on a ticket with a Risk PASS and the user's approval by ticket id. Gemini CLI does not honour a standing mandate: HyperGrok ships no check here that reads one.
 
 The desk starts in research mode, using public market data with no wallet, account read or order.
 

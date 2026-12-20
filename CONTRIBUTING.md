@@ -33,7 +33,7 @@ CI runs the same script on Python 3.9, the version macOS ships, and 3.14. It nee
 + **Boundary contracts:** fixtures for the exchange-write gate, the standing mandate, release bumps, stop-cost arithmetic and order rounding, each with negative cases. The stop-cost and order-rounding suites also run seeded generated cases: sizing is compared with the same arithmetic in exact fractions, and every published price and size helper is checked against its bound, the venue grid and the SDK wire encoding. A failure prints its seed and case number.
 + **CLI journeys** (`cli_journeys.py`): the tools run end to end against a loopback API, covering schemas, bad input, market and account reads, sizing, dataset collection, replay and tamper refusal.
 
-After a skill edit, also run `validate-agent-skills skills`. The per-tool unit suites run with `python3 -m unittest discover -s scripts -p 'test_*.py'`. For new coverage, prefer a journey or a boundary contract over more unit tests. Never use a live trade to test prose.
+After a skill edit, also run `validate-agent-skills skills`. `check.sh` fails on a changed skill until a release bumps its version, because the released text is pinned by hash; contributors can leave that step to the maintainer. The per-tool unit suites run with `python3 -m unittest discover -s scripts -p 'test_*.py'`. For new coverage, prefer a journey or a boundary contract over more unit tests. Never use a live trade to test prose.
 
 ## Releasing
 

@@ -9,7 +9,7 @@ codex plugin marketplace add galleonlabs/hypergrok-trading-desk
 codex plugin add hypergrok@hypergrok
 ```
 
-Codex reads `.agents/plugins/marketplace.json`, which pins the reviewed release. The [release history](../CHANGELOG.md#161---2026-10-13) records Codex CLI 0.160.0 installing the preceding release and listing all seventeen skills. That test does not establish native acceptance of a later release.
+Codex reads `.agents/plugins/marketplace.json`, which pins the reviewed release. On 2026-12-19, Codex CLI 0.179.0 installed the release that was current then and listed all seventeen skills. It loads no hooks from this plugin.
 
 Load `desk-operating-model` before asking the roles to act.
 
@@ -39,5 +39,5 @@ Perpetual futures can liquidate an account. HyperGrok is documentation and instr
 ## More
 
 + [README](../README.md) and [how the desk works](ARCHITECTURE.md)
-+ Other tools: [Claude Code](hyperliquid-claude-code.md) · [Cursor](hyperliquid-cursor.md) · [Gemini CLI](hyperliquid-gemini-cli.md) · [Grok Build](hyperliquid-grok-build.md) · Grok Bot: [README Start](../README.md#start)
++ Other tools: [Claude Code](hyperliquid-claude-code.md) · [Grok Build app](hyperliquid-cursor.md) · [Gemini CLI](hyperliquid-gemini-cli.md) · [Grok Build terminal](hyperliquid-grok-build.md) · Grok Bot: [README Start](../README.md#start)
 + [FAQ](FAQ.md)

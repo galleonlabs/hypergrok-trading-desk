@@ -15,7 +15,7 @@
 
 <p align="center"><a href="https://andrewwilkinson.io/tools/hypergrok/">HyperGrok product page</a></p>
 
-<p align="center">Works in <a href="#start">Grok Bot</a> · <a href="docs/hyperliquid-claude-code.md">Claude Code</a> · <a href="docs/hyperliquid-cursor.md">Cursor</a> · <a href="docs/hyperliquid-codex.md">Codex</a> · <a href="docs/hyperliquid-gemini-cli.md">Gemini CLI</a> · <a href="docs/hyperliquid-grok-build.md">Grok Build</a></p>
+<p align="center">Works in <a href="#start">Grok Bot</a> · <a href="docs/hyperliquid-claude-code.md">Claude Code</a> · <a href="docs/hyperliquid-cursor.md">Grok Build app</a> · <a href="docs/hyperliquid-codex.md">Codex</a> · <a href="docs/hyperliquid-gemini-cli.md">Gemini CLI</a> · <a href="docs/hyperliquid-grok-build.md">Grok Build terminal</a></p>
 
 HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take each trade from your idea through evidence, risk sign-off, your approval, one send and review. It starts on public market data with no keys. Trading needs your own Hyperliquid API wallet, which cannot withdraw, and by default every order waits for a ticket you approve.
 
@@ -52,12 +52,12 @@ The Desk Lead rings the Opening Bell, installs the skills, builds the team and r
 | Runtime | Install | What loads |
 | --- | --- | --- |
 | Claude Code | [Plugin marketplace](docs/hyperliquid-claude-code.md) | Skills, seven subagents and a backstop hook that asks before likely exchange writes; it cannot see imported helpers or check sizing |
-| Cursor | [Pinned checkout and plugin](docs/hyperliquid-cursor.md) | Skills, seven role profiles and the desk rules |
+| Grok Build app (formerly Cursor) | [Local plugin](docs/hyperliquid-cursor.md) | Skills, seven role profiles and the desk rules |
 | Codex | [Codex marketplace](docs/hyperliquid-codex.md) | Skills, with roles run as labelled passes |
 | Gemini CLI | [Extension](docs/hyperliquid-gemini-cli.md) | Skills and `GEMINI.md`, with roles run as labelled passes |
-| Grok Build | [Pinned release](docs/hyperliquid-grok-build.md) | Skills and agent directories; rule loading is unverified |
+| Grok Build terminal | [Pinned release](docs/hyperliquid-grok-build.md) | Skills and seven agents; the desk rules are not a plugin component there |
 
-In Claude Code 2.1.275 or later, install directly with `/plugin install hypergrok --marketplace galleonlabs/hypergrok-trading-desk`.
+In Claude Code 2.1.275 or later, install directly with `/plugin install hypergrok --marketplace galleonlabs/hypergrok-trading-desk`. The hook needs `python3`, and 2.1.314 or later to cover commands the Monitor tool starts.
 
 After installing, load `desk-operating-model` first. Skills alone do not enforce exchange permissions: verify your runtime's own approval control covers exchange writes before you provision a key.
 
@@ -66,7 +66,7 @@ After installing, load `desk-operating-model` first. Skills alone do not enforce
 
 To inspect the seventeen portable skills before choosing any, append `--list` to the command below. To install just public market research, append `--skill hyperliquid-market-data`.
 
-As portable skills:
+As portable skills, with Node 22.20 or later:
 
 ```
 npm exec --package=skills@1.11.0 -- skills add galleonlabs/hypergrok-trading-desk
@@ -142,7 +142,7 @@ You type `approve HG-20260816-01`. Once the pre-send checks and your runtime's a
 
 Three details behind the panel:
 
-- **The approval gate sits outside the chat.** In Grok Bot it is an Auto-review **Ask first** rule, because a Bot that can read an approval could also write one.
+- **The approval gate sits outside the chat.** In Grok Bot it is an Auto-review **Ask first** rule, because a Bot that can read an approval could also write one. A model decides whether an action matches that rule, so treat it as a strong prompt. The hard limits are what the API wallet can do and how much the account holds.
 - **The API wallet can trade but cannot withdraw** or send funds to another wallet. It can still sign some moves inside your own account (between balances, sub-accounts, vaults and staking) and spend HYPE or USDC on fees; the desk leaves those to you.
 - **A stressed stop is an assumption, not a cap.** Actual losses can exceed it. [What a stop costs](docs/STOP_COST.md)
 

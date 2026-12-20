@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/galleonlabs/hypergrok-trading-desk/releases"><img src="https://img.shields.io/github/v/release/galleonlabs/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=release" alt="Latest release"></a>
   <a href="https://www.npmjs.com/package/hypergrok-trading-desk"><img src="https://img.shields.io/npm/v/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=npm" alt="npm version"></a>
-  <a href="https://github.com/galleonlabs/hypergrok-trading-desk/stargazers"><img src="https://img.shields.io/github/stars/galleonlabs/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=stars" alt="GitHub stars"></a>
+  <a href="#star-history"><img src="https://img.shields.io/github/stars/galleonlabs/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=stars" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d4a43?style=flat-square&labelColor=071815" alt="MIT license"></a>
   <a href="https://www.hypurr.co/ecosystem-projects/hypergrok"><img src="https://img.shields.io/badge/HypurrCollective-ecosystem%20map-1d4a43?style=flat-square&labelColor=071815" alt="Listed on the HypurrCollective Hyperliquid Ecosystem Map"></a>
 </p>
@@ -31,7 +31,7 @@ To find the venue for a ticker, run `python3 scripts/opening_bell.py --find TSLA
 
 For an agent or shell pipeline, add `--json`. Run `python3 scripts/opening_bell.py --schema` to inspect the output fields and exit codes offline.
 
-A live ETH snapshot from Hyperliquid's public `/info` endpoint: price, funding, open interest, spread and depth. No wallet, account or key; only Python 3's standard library.
+A live ETH snapshot from Hyperliquid's public `/info` endpoint: price, funding, open interest, spread and depth. No wallet, account or key; only the standard library of Python 3.9 or later.
 
 <p align="center">
   <img src="assets/opening-bell.gif" width="800" alt="Recorded output of python3 scripts/opening_bell.py --coin ETH showing a sourced market snapshot with prices, funding and book depth.">
@@ -45,7 +45,7 @@ Recorded on 13 December 2026 at 17:59 UTC. Run it yourself for current figures.
 
 > Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.0/SETUP.md for the complete runbook, and finish with its evidence receipt.
 
-The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md) · [template verification](docs/GROK_BOT_TEMPLATE.md)
+The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md)
 
 <a id="other-runtimes"></a>**Other runtimes.** The same skills and ticket process, with the roles and controls each tool supports:
 
@@ -69,7 +69,7 @@ To inspect the seventeen portable skills before choosing any, append `--list` to
 As portable skills:
 
 ```
-npm exec --package=skills@1.10.1 -- skills add galleonlabs/hypergrok-trading-desk
+npm exec --package=skills@1.11.0 -- skills add galleonlabs/hypergrok-trading-desk
 ```
 
 As an npm resource package:
@@ -171,7 +171,7 @@ Six read-only Python tools ship with the desk. Each uses only the standard libra
 | [FAQ](docs/FAQ.md) | Keys, approvals, testnet, customising the team |
 | [Skills index](skills/README.md) | All seventeen skills and who uses them |
 | [Setup runbook](SETUP.md) | What a Grok Bot follows to build the desk |
-| [Grok Bot template](docs/GROK_BOT_TEMPLATE.md) | Public profile and publication checks |
+| [Grok Bot template](docs/GROK_BOT_TEMPLATE.md) | Why no shared template is published, and how to publish one |
 | [Provenance](docs/PROVENANCE.md) | Sources, SDK versions and licences |
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
 

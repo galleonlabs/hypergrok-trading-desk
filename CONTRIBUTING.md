@@ -25,7 +25,7 @@ HyperGrok is instructions and resources that a user's agents follow, plus read-o
 bash scripts/check.sh
 ```
 
-CI runs the same script. It needs no network, key or account, and covers:
+CI runs the same script on Python 3.9, the version macOS ships, and 3.14. It needs no network, key or account, and covers:
 
 + **Structure:** frontmatter, name and directory agreement, description length, internal links, strict-YAML-safe values and the one-writer rule.
 + **Distribution** (`check_manifests.py`): every plugin manifest agrees on name, version and counts, every declared path exists, and every documented install command, release tag and listing URL resolves to this repository at the current release. `GEMINI.md` must repeat the approval paragraph of `rules/hypergrok-team.mdc` verbatim.

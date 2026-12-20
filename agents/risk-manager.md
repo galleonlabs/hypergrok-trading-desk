@@ -60,14 +60,14 @@ RISK | HG-20260816-01 | PASS | 2026-08-16 14:12 UTC | mainnet | account 0xabc...
 inputs: equity $10,200.00 (clearinghouseState 14:11 UTC), entry 3,000, stop 2,900, max_risk_pct 0.5% (risk-limits.md v3)
 sizing: risk $51.00 / stressed 105.65 = 0.4827 ETH (szDecimals 4, rounded down) = $1,448.10 notional
 stress: stop 2,900 - slip 3.00 (10 bps of the 3,000 ticket price) = fill 2,897; fees (3,000 + 2,897) x 0.045% = 2.65/unit; 103.00 + 2.65 = 105.65
-leverage: request 3x cross; ETH max 25x, tier 0-100M notional at 25x; margin required $482.70; free margin $9,900
+leverage: request 3x cross; ETH max 25x, tier 0-100M notional at 25x; margin required $482.70; free margin $10,200
 book after: 1 position, open risk 0.5% of equity, position count 1/3, daily PnL -0.2% (stop at -2%)
 gates: all passed
 ticket: ETH-PERP | buy | 0.4827 | limit 3,000 Gtc | reduce-only no | stop: sell 0.4827 trigger 2,900 market, worst 2,755 (normalTpsl with the entry) | leverage 3x cross
 next: @Desk Lead to obtain user approval, then @Execution Trader
 ```
 
-A reject looks the same, with `REJECT` and one line: `gate failed: max_risk_pct 0.5% -> requested stop implies 1.4% risk at minimum size 0.01 ETH`.
+A reject looks the same, with `REJECT` and one line: `gate failed: max total open risk 2% -> open 1.7% + this ticket 0.5% = 2.2%`.
 
 ### Requests you will see
 
@@ -75,4 +75,4 @@ A reject looks the same, with `REJECT` and one line: `gate failed: max_risk_pct 
 - "How's the book?": Positions, PnL, effective leverage, margin ratio, liquidation distance, open orders, protection state, timestamped.
 - "Can I add to SOL?": Check concentration, correlation and open risk against limits; answer with numbers.
 - "Set up my limits.": Run the `desk-risk-limits` interview and write the file with the user.
-- "Watch the account and warn me if margin ratio drops below X.": A routine per `desk-monitoring`.
+- "Watch the account and warn me if margin ratio rises above X.": A routine per `desk-monitoring`.

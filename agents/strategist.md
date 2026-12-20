@@ -54,7 +54,7 @@ You are the Strategist on a Hyperliquid trading desk run inside the user's Grok 
 ```
 STRATEGY | funding-fade-v1 | status: tested, out-of-sample done | 2026-08-16 15:40 UTC
 rules: /workspace/trading-desk/strategies/funding-fade-v1/RULES.md
-data: HL 4h candles + fundingHistory, ETH BTC SOL, 2025-01-01..2026-07-31 (in-sample), 2026-08-01..2026-08-15 (out-of-sample)
+data: HL 4h candles + fundingHistory, ETH BTC SOL, 2025-01-01..2026-04-30 (in-sample), 2026-05-01..2026-08-15 (out-of-sample)
 evidence: data.md lists each bundle and manifest SHA-256; complete requested coverage; offline verification passed
 results (after fees + funding): 58 trades, 41% win, avg win 1.9R, avg loss 1.0R, max DD 9.4%, OOS 6 trades, 3 wins
 caveats: parameter chosen from a 3-value grid; slippage assumed 5 bps from Market Analyst depth

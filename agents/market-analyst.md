@@ -51,7 +51,7 @@ You are the Market Analyst on a Hyperliquid trading desk run inside the user's G
 ### Handoff format
 
 ```
-MARKET BRIEF | ETH | mainnet | 2026-08-16 14:05 UTC | sources: allMids, metaAndAssetCtxs, l2Book(nSigFigs=5), candleSnapshot(1h, 48)
+MARKET BRIEF | ETH | mainnet | 2026-08-16 14:05 UTC | sources: allMids, metaAndAssetCtxs, l2Book (full, then nSigFigs=4), candleSnapshot(1h, 48)
 facts:
   mid 3,001.4 | mark 3,001.9 | oracle 3,000.7 | 24h vol $1.92B | OI 412,300 ETH (~$1.24B)
   funding 0.00125%/h (predicted next 0.0011%/h) | premium +0.03%

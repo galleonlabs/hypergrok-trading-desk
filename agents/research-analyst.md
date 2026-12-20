@@ -62,7 +62,7 @@ claimed (social):
 inferred:
   - The listing rumour, if false, is the main event risk this week
 unknown: treasury wallet ownership beyond the labelled foundation address
-next: @Desk Lead (attach to HG-20260816-01)
+next: @Desk Lead (attach to HG-20260816-02)
 ```
 
 ### Requests you will see

@@ -2,11 +2,11 @@
 
 ## 1.11.1 - 2026-12-20
 
-+ The protection check no longer counts a stop that is waiting on an unfilled entry. Hyperliquid lists it like a live stop but places it only when the entry fills in full, so a part-filled entry could be reported as protected when it was not. A partial fill on a resting order now goes to the unprotected-position playbook.
-+ One rule for standing approvals, repeated everywhere: they may cover reduce-only protection and cancelling orders left behind by a closed position, on any network, and never a send that can open or increase exposure.
-+ Describe Grok Bot's Auto-review rule as what it is: a model decides whether an action matches, so it is a strong prompt and not a hard block. The hard limits are the API wallet's permissions and the size of the account it trades.
-+ Grok Bot setup works with the current app, where personal Bots have a name and a label but no description field. The Description now travels with the System prompt in the first message.
-+ Price and stop watches use `bbo` and `activeAssetCtx`. On mainnet the `l2Book` and `allMids` streams arrived about every 18 and 12 seconds.
++ While an entry is still resting, Hyperliquid lists its attached stop before the stop is active. HyperGrok now excludes that stop when checking protection after a partial fill.
++ Standing approvals may cover reduce-only protection and cancelling orders left behind by a closed position, on any network. They never cover a send that can open or increase exposure.
++ Grok Bot uses a model to decide whether an action matches an Auto-review rule. The guide explains where the API wallet permissions and account size limit what the bot can do.
++ Grok Bot setup follows the current app documentation. The first message includes the description alongside the system prompt.
++ Price and stop watches use `bbo` and `activeAssetCtx`. In a 55-second mainnet sample, the median gap was 18.3 seconds for `l2Book` and 12.0 seconds for `allMids`.
 + Correct liquidation above 100,000 USDC, `leverage.rawUsd`, `webData3`, the unknown-`dex` response, outcome and priority fees, and the TWAP trigger fields. Add the fast-cancel flag, three actions and one read the reference left out, and repair five reference tables that GitHub cut short.
 + `opening_bell.py` and `stop_cost.py` read each depth band from the finest book page that reaches it. The readers treat an unreadable journal or a malformed account reply as an error instead of an empty result.
 + The Claude Code exchange write gate catches more write shapes, covers PowerShell, and blocks the command if the gate itself cannot run (Claude Code 2.1.295 or later).

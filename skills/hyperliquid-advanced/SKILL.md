@@ -1,6 +1,6 @@
 ---
 name: hyperliquid-advanced
-description: Every Hyperliquid action beyond plain orders and how the desk supports it - dead-man's switch, TWAP, trailing stops, scale orders, HIP-4 outcome trading with split, merge and negate, order priority fees, builder codes, spot orders, expiresAfter and nonces, raw L1 actions the SDKs lack, sub-account and vault addressing, HIP-3 dexs, rate-limit purchases, and the guided procedures the user performs with the main wallet (withdrawals, transfers, sends, vault and staking moves, agent and builder approvals). Writes are Execution Trader only, on an approved ticket. Use when a ticket asks for one of these or when a user asks whether the desk can.
+description: Check which Hyperliquid actions the desk supports, including TWAP, trailing stops, scale and spot orders, HIP-3 markets, HIP-4 outcomes, priority fees, builder codes, the dead-man’s switch, nonces and raw L1 actions. Only the Execution Trader can write, on an approved ticket. The user handles main-wallet transfers, withdrawals, vault and staking moves and approvals.
 license: MIT
 metadata:
   version: "1.2.1"

@@ -1,6 +1,6 @@
 ---
 name: hyperliquid-api-reference
-description: Compact reference for the whole Hyperliquid API - endpoints and envelopes, every documented /info request type, every /exchange action with its signing scheme and how the desk supports it (ticket, read or guided user procedure), order and status vocabularies, asset ids including HIP-4 outcomes, tick and lot rules, rate limits, every WebSocket subscription, error strings, and where the official docs are. Use to look up an exact field, request type or limit before writing a call, and to map an error string to its cause.
+description: Look up Hyperliquid /info requests, /exchange actions, signing schemes, asset IDs, HIP-4 outcomes, tick and lot rules, rate limits and WebSocket subscriptions. Use before writing a call or to interpret an order status or error. Includes links to the official documentation.
 license: MIT
 metadata:
   version: "1.1.1"

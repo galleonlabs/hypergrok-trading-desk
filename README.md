@@ -1,23 +1,8 @@
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="assets/hero-mobile.svg">
-    <img src="assets/hero.svg" width="800" alt="HyperGrok, a Hyperliquid trading desk for Grok Bot. Your trading desk, fully staffed. A ticket moves along the trading floor from the Desk Lead and analysts to the Risk Manager, waits for your approval, then the Execution Trader sends it once to Hyperliquid and the Trade Reviewer records it.">
-  </picture>
-</p>
-
-<p align="center">
-  <a href="https://github.com/galleonlabs/hypergrok-trading-desk/releases"><img src="https://img.shields.io/github/v/release/galleonlabs/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=release" alt="Latest release"></a>
-  <a href="https://www.npmjs.com/package/hypergrok-trading-desk"><img src="https://img.shields.io/npm/v/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=npm" alt="npm version"></a>
-  <a href="#star-history"><img src="https://img.shields.io/github/stars/galleonlabs/hypergrok-trading-desk?style=flat-square&labelColor=071815&color=1d4a43&label=stars" alt="GitHub stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d4a43?style=flat-square&labelColor=071815" alt="MIT license"></a>
-  <a href="https://www.hypurr.co/ecosystem-projects/hypergrok"><img src="https://img.shields.io/badge/HypurrCollective-ecosystem%20map-1d4a43?style=flat-square&labelColor=071815" alt="Listed on the HypurrCollective Hyperliquid Ecosystem Map"></a>
-</p>
-
-<p align="center"><a href="https://andrewwilkinson.io/tools/hypergrok/">HyperGrok product page</a></p>
-
-<p align="center">Works in <a href="#start">Grok Bot</a> · <a href="docs/hyperliquid-claude-code.md">Claude Code</a> · <a href="docs/hyperliquid-cursor.md">Grok Build app</a> · <a href="docs/hyperliquid-codex.md">Codex</a> · <a href="docs/hyperliquid-gemini-cli.md">Gemini CLI</a> · <a href="docs/hyperliquid-grok-build.md">Grok Build terminal</a></p>
+# HyperGrok
 
 HyperGrok turns your AI agents into a Hyperliquid trading desk. Seven roles take each trade from your idea through evidence, risk sign-off, your approval, one send and review. It starts on public market data with no keys. Trading needs your own Hyperliquid API wallet, which cannot withdraw, and by default every order waits for a ticket you approve.
+
+[Setup](#start) · [Supported tools](#other-runtimes) · [Trading controls](#trading-controls) · [Product page](https://andrewwilkinson.io/tools/hypergrok/) · [Releases](https://github.com/galleonlabs/hypergrok-trading-desk/releases)
 
 ## Try it now, no keys
 
@@ -31,13 +16,14 @@ To find the venue for a ticker, run `python3 scripts/opening_bell.py --find TSLA
 
 For an agent or shell pipeline, add `--json`. Run `python3 scripts/opening_bell.py --schema` to inspect the output fields and exit codes offline.
 
-A live ETH snapshot from Hyperliquid's public `/info` endpoint: price, funding, open interest, spread and depth. No wallet, account or key; only the standard library of Python 3.9 or later.
+Opening Bell reads price, funding, open interest, spread and depth from Hyperliquid’s public `/info` endpoint. It needs Python 3.9 or later and no wallet or API key.
 
-<p align="center">
-  <img src="assets/opening-bell.gif" width="800" alt="Recorded output of python3 scripts/opening_bell.py --coin ETH showing a sourced market snapshot with prices, funding and book depth.">
-</p>
+<picture>
+  <source media="(max-width: 600px)" srcset="assets/eth-depth-mobile.svg">
+  <img src="assets/eth-depth.svg" width="800" alt="Recorded ETH book depth on Hyperliquid. Bids and asks within 5 basis points of mid were $2.18M and $3.21M, within 10 were $6.58M and $5.11M, and within 25 were $15.83M and $16.52M.">
+</picture>
 
-Recorded on 13 December 2026 at 17:59 UTC. Run it yourself for current figures.
+Recorded on 13 December 2026 at 17:59 UTC. The 25 bp band uses a coarser order book, so its edge can shift by one price bucket. Run the command for a fresh snapshot.
 
 ## Start
 
@@ -99,13 +85,6 @@ You bring the ideas. Each role owns one stage and hands its evidence to the next
 
 In Grok Bot, six sit on the **Trading Floor** group chat and the Trade Reviewer works by DM.
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="assets/desk-flow-mobile.svg">
-    <img src="assets/desk-flow.svg" width="800" alt="One trade, seven stages: 1 idea, from you; 2 evidence, from the Market Analyst, Research Analyst and Strategist; 3 risk sign-off, where the Risk Manager sizes the trade and issues the ticket; 4 your approval, by ticket id; 5 one send, by the Execution Trader, the one Bot with the keys; 6 reconciliation, where the Execution Trader confirms it from the exchange record; 7 review, where the Trade Reviewer grades process and outcome separately.">
-  </picture>
-</p>
-
 ## A day on the desk
 
 **"Brief me on ETH."** The Market Analyst posts price, funding, open interest, volume and depth from the exchange, with sources and UTC times.
@@ -123,24 +102,13 @@ approve with: "approve HG-20260816-01"
 
 You type `approve HG-20260816-01`. Once the pre-send checks and your runtime's approval gate pass, the Execution Trader sends entry and stop as one grouped order, reconciles the exchange response and reports the order ids. The Trade Reviewer records costs, process and outcome.
 
-<p align="center">
-  <img src="assets/ticket-hg-20260816-01.png" width="760" alt="Worked example: the Risk Manager posts ticket HG-20260816-01 for 0.4827 ETH, sized on a stressed stop of 105.65 per ETH; the user replies approve HG-20260816-01; the Execution Trader sends entry and stop once as one grouped order and confirms it on the book.">
-</p>
-
 **"Can we test whether funding extremes mean-revert?"** The Strategist writes the rules with you, collects and verifies the history, then reports costs, funding assumptions, holdout results and the trade distribution. Missing history stays visible.
 
 **"Watch ETH and tell me if funding flips negative."** A routine watches the WebSocket feed and pings you when it happens.
 
 ## Trading controls
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="assets/controls-mobile.svg">
-    <img src="assets/controls.svg" width="800" alt="Trading controls, what holds on every trade. Approval: by default you approve each ticket by id, after seeing the order. One key: an API wallet in your secret store; it cannot withdraw. One writer: six roles read, one sends once per approval and reconciles. Sizing: sized on a stressed stop with slippage and fees on both legs. Ceilings: your limits can tighten the desk's caps, never loosen them. Testnet: each new kind of action is rehearsed with play money first. Journal: process and outcome are graded separately.">
-  </picture>
-</p>
-
-Three details behind the panel:
+By default, you approve each ticket by ID. Only the Execution Trader can send it, once. New actions are rehearsed on testnet by default. The Trade Reviewer scores the decision separately from the outcome.
 
 - **The approval gate sits outside the chat.** In Grok Bot it is an Auto-review **Ask first** rule, because a Bot that can read an approval could also write one. A model decides whether an action matches that rule, so treat it as a strong prompt. The hard limits are what the API wallet can do and how much the account holds.
 - **The API wallet can trade but cannot withdraw** or send funds to another wallet. It can still sign some moves inside your own account (between balances, sub-accounts, vaults and staking) and spend HYPE or USDC on fees; the desk leaves those to you.
@@ -176,17 +144,6 @@ Six read-only Python tools ship with the desk. Each uses only the standard libra
 | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
 
 Listed on the [HypurrCollective ecosystem map](https://www.hypurr.co/ecosystem-projects/hypergrok), [skills.sh](https://www.skills.sh/galleonlabs/hypergrok-trading-desk), [cursor.directory](https://cursor.directory/plugins/hypergrok) and [botdirectory.ai](https://botdirectory.ai/bots/hypergrok-trading-desk).
-
-## Star history
-
-<p align="center">
-  <a href="https://star-history.com/#galleonlabs/hypergrok-trading-desk&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=galleonlabs/hypergrok-trading-desk&type=Date&theme=dark">
-      <img src="https://api.star-history.com/svg?repos=galleonlabs/hypergrok-trading-desk&type=Date" width="640" alt="Star history chart for galleonlabs/hypergrok-trading-desk">
-    </picture>
-  </a>
-</p>
 
 ## Help and updates
 

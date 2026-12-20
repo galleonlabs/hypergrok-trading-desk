@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 260" role="img" aria-labelledby="title desc">
+  <title id="title">ETH perpetual · Book depth</title>
+  <desc id="desc">Hyperliquid on 13 Dec 2026 at 17:59 UTC. Cumulative visible bids and asks within 5, 10 and 25 basis points of the mid price.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #18232e; font-variant-numeric: tabular-nums }
+    .paper { fill: #f6f8fa }
+    .muted { fill: #546373 }
+    .rule { stroke: #ced6de }
+    .accent { fill: #156c70 }
+    .ink { fill: #52687d }
+    .threshold { stroke: #546373 }
+    .trace { stroke: #156c70; fill: none }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #edf2f7 }
+      .paper { fill: #151c23 }
+      .muted { fill: #a6b5c4 }
+      .rule { stroke: #354250 }
+      .accent { fill: #71cdc5 }
+      .ink { fill: #9bafc3 }
+      .threshold { stroke: #a6b5c4 }
+      .trace { stroke: #71cdc5 }
+    }
+  </style>
+  <rect width="100%" height="100%" rx="8" class="paper"/>
+  <text x="30" y="39" font-size="22" font-weight="600">ETH perpetual · Book depth</text>
+  <text x="770" y="38" font-size="14" class="muted" text-anchor="end">13 Dec 2026   ·   17:59 UTC</text>
+  <text x="30" y="80" font-size="14" class="accent" font-weight="600">Bids</text>
+  <text x="400" y="80" font-size="14" class="muted" text-anchor="middle" font-weight="600">From mid</text>
+  <text x="770" y="80" font-size="14" class="ink" text-anchor="end" font-weight="600">Asks</text>
+  <path d="M30 90 L770 90" class="rule"/>
+  <text x="400" y="119" font-size="16" text-anchor="middle">5 bp</text>
+  <rect x="321" y="107" width="31" height="14" rx="2" class="accent"/>
+  <text x="30" y="119" font-size="16" font-weight="600">$2.18M</text>
+  <rect x="448" y="107" width="45" height="14" rx="2" class="ink"/>
+  <text x="770" y="119" font-size="16" text-anchor="end" font-weight="600">$3.21M</text>
+  <text x="400" y="159" font-size="16" text-anchor="middle">10 bp</text>
+  <rect x="259" y="147" width="93" height="14" rx="2" class="accent"/>
+  <text x="30" y="159" font-size="16" font-weight="600">$6.58M</text>
+  <rect x="448" y="147" width="72" height="14" rx="2" class="ink"/>
+  <text x="770" y="159" font-size="16" text-anchor="end" font-weight="600">$5.11M</text>
+  <text x="400" y="199" font-size="16" text-anchor="middle">25 bp</text>
+  <rect x="129" y="187" width="223" height="14" rx="2" class="accent"/>
+  <text x="30" y="199" font-size="16" font-weight="600">$15.83M</text>
+  <rect x="448" y="187" width="233" height="14" rx="2" class="ink"/>
+  <text x="770" y="199" font-size="16" text-anchor="end" font-weight="600">$16.52M</text>
+  <path d="M30 217 L770 217" class="rule"/>
+  <text x="30" y="243" font-size="14" class="muted">Hyperliquid</text>
+  <text x="770" y="243" font-size="14" class="muted" text-anchor="end">Mid price  $1,477.65</text>
+</svg>

@@ -28,14 +28,13 @@ MANIFESTS = (
     "gemini-extension.json",
 )
 RESOURCES = (
-    "assets/mascot.jpg", "assets/mascot-320.jpg", "assets/opening-bell.gif", "rules/hypergrok-team.mdc",
+    "assets/mascot.jpg", "assets/mascot-320.jpg", "rules/hypergrok-team.mdc",
     "template/grok-bot.json", "docs/ACCOUNT_READ.md", "docs/ARCHITECTURE.md", "docs/FAQ.md",
     "docs/FORK_REVIEW.md", "docs/GROK_BOT_TEMPLATE.md", "docs/PROVENANCE.md",
     "docs/RESEARCH_DATASETS.md", "docs/STANDING_MANDATE.md", "docs/STOP_COST.md", "docs/hyperliquid-claude-code.md",
     "docs/hyperliquid-codex.md", "docs/hyperliquid-cursor.md", "docs/hyperliquid-gemini-cli.md",
-    "docs/hyperliquid-grok-build.md", "assets/ticket-hg-20260816-01.png",
-    "assets/hero.svg", "assets/hero-mobile.svg", "assets/desk-flow.svg", "assets/desk-flow-mobile.svg",
-    "assets/controls.svg", "assets/controls-mobile.svg",
+    "docs/hyperliquid-grok-build.md",
+    "assets/eth-depth.svg", "assets/eth-depth-mobile.svg",
     "hooks/exchange-write-gate.json", "hooks/exchange_write_gate.py",
 )
 SCRIPTS = (

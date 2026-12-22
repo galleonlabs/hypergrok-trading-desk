@@ -42,10 +42,6 @@ Margin limits come from `marginTables` in the first list. Match `marginTableId`,
 
 Times are milliseconds since 1 January 1970, UTC. Funding history returns up to 500 hours an answer: continue from the last time returned and drop the repeat. Candles have open time `t`, close time `T`, `o`, `h`, `l`, `c` and volume `v`. Intervals run from `1m` to `1M`. Only the latest 5,000 candles exist for each interval: about 3 days of `1m`, 208 days of `1h` and more than 2 years of `4h`.
 
-## Outcome markets
-
-`{"type":"outcomeMeta"}` lists yes-or-no markets. For outcome `95`, side `0` is the coin `#950` and side `1` is `#951`, and both work in `l2Book`. Prices run from 0 to 1. A price is what the market charges, not a probability you endorse.
-
 ## Limits
 
 All requests from one internet address share 1,200 points a minute. `l2Book`, `allMids` and `clearinghouseState` cost 2, `userRole` costs 60, and most others cost 20, plus more for long histories. If the answer is "too many requests", stop and say so.

@@ -66,7 +66,7 @@ If a position has none, say "no stop found" and how far away liquidation is. If 
 
 Lead with what most needs attention, such as the nearest liquidation or a position without a stop. Then one row per position: market, side, size, entry, mark, unrealised profit, leverage and mode, distance to liquidation, stop. Then equity, the UTC time, and anything not read.
 
-An empty, failed or late answer is "not available", never "no positions". Don't tell the user what to trade.
+A failed or late read is "not available", never "no positions". An empty `assetPositions` list in a good answer does mean none on that exchange, as long as `userRole` shows this is a main address. Don't tell the user what to trade.
 
 ## Related skills
 

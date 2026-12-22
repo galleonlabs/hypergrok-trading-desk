@@ -16,7 +16,7 @@ This helps someone find out whether their own idea holds up on past data. The id
 
 ## 1. Fix the rules first
 
-Ask until each of these has one clear answer, then show the list and get a yes before testing.
+Each of these needs one clear answer before a test. If the entry and exit are vague, ask. If both are clear, choose plain values for the rest, test once, and list every choice you made in the answer.
 
 | Rule | Example |
 | --- | --- |

@@ -22,7 +22,7 @@ Never answer from memory. A failed read is "not available", not zero.
 
 ## Market brief
 
-1. **Settle which market.** A plain name such as `ETH` is on the main exchange. A prefix such as `xyz:TSLA` names a builder-run exchange with its own book, price source and funding. The same ticker on two of them is two markets: list them with 24-hour volume and let the user choose, unless the question already settles it. To find every one, search the names in `{"type":"perpCategories"}` as well as the main list, and leave out any marked `isDelisted`. Until you have done both, don't say how many there are.
+1. **Settle which market.** A plain name such as `ETH` is on the main exchange. A prefix such as `xyz:TSLA` names a builder-run exchange with its own book, price source and funding. The same ticker on two of them is two markets: list them with 24-hour volume and let the user choose, unless the question already settles it. To find every one, search the names in `{"type":"perpCategories"}` as well as the main list. Closed markets stay in both lists, marked `isDelisted` and with no mid price, so leave them out. Until you have checked, don't say how many there are.
 2. **Read** `metaAndAssetCtxs` for price, funding, open interest and volume, and `l2Book` for spread and depth.
 3. **Work out**, showing the formula when it matters:
    - spread in bps = (best ask - best bid) ÷ mid × 10,000

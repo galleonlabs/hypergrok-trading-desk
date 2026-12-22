@@ -22,22 +22,22 @@ Send each body as a POST to `https://api.hyperliquid.xyz/info`, with no credenti
 
 | Read | Body | Limit |
 | --- | --- | --- |
-| Fills | `{"type":"userFillsByTime","user":"0x...","startTime":1797897600000,"endTime":1797984000000}` | 2,000 an answer, latest 10,000 in all |
+| Fills, oldest first | `{"type":"userFillsByTime","user":"0x...","startTime":1797897600000,"endTime":1797984000000}` | 2,000 an answer, latest 10,000 in all |
 | Funding | `{"type":"userFunding","user":"0x...","startTime":1797897600000,"endTime":1797984000000}` | 500 an answer |
 | Past orders | `{"type":"historicalOrders","user":"0x..."}` | Latest 2,000 |
 
-If an answer is full, continue from its last time and drop repeats: fills by `tid`, funding by time and coin. If your tools can only open web pages, ask the user to paste their fills.
+If an answer is full, continue from its last time and drop the repeats. Two fills are the same only when `time`, `coin` and `tid` all match. If your tools can only open web pages, ask the user to paste their fills.
 
 ## Find the trade
 
-Keep one `coin` and sort by time. The trade starts at the fill whose `startPosition` is zero and ends when the position is back to zero. If the first fill you have doesn't start at zero, the trade began earlier, so read further back or say the start is missing. A fill marked `Long > Short` or `Short > Long` closes one trade and opens another: split it at zero.
+Keep one `coin`, in the order the fills arrived. Many fills share the same time, so sorting them again can scramble the trade. It starts at the fill whose `startPosition` is zero and ends when the position is back to zero. If the first fill you have doesn't start at zero, the trade began earlier, so read further back or say the start is missing. Each `startPosition` should equal the position after the fill before it. If one doesn't, a fill is missing, so say the figures are incomplete. A fill marked `Long > Short` or `Short > Long` closes one trade and opens another: split it at zero.
 
 ## Work out
 
 - **Average entry** = sum of `px` × `sz` ÷ sum of `sz`, over the fills that made the position bigger. **Average exit** is the same over the fills that made it smaller.
 - **Gross result** = sum of `closedPnl`. It leaves out fees.
 - **Fees** = sum of `fee` over every fill, entry included. Check `feeToken` is `USDC`. A fill with `crossed` true paid the taker rate.
-- **Funding** = sum of `usdc` for that coin while the position was open. Above zero was received, below zero was paid.
+- **Funding** = sum of `usdc` for that coin while the position was open. Above zero was received, below zero was paid. The latest week or so comes hour by hour. An older day comes as one total, stamped 00:00 UTC on the day it covers, with its number of hours in `nSamples`. So start the funding read at 00:00 UTC on the day the trade opened. If the coin was traded more than once on an older day, say its total can't be split.
 - **Net result** = gross result - fees + funding.
 - **Slippage in bps** = (average price - planned price) ÷ planned price × 10,000. For a sell, flip the sign. Above zero means worse than planned.
 - **R** = net result ÷ the amount the user meant to risk.

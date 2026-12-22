@@ -32,7 +32,7 @@ Send each body as a POST to `https://api.hyperliquid.xyz/info`, with no credenti
 | Orders and stops | `{"type":"frontendOpenOrders","user":"0x..."}` | Add `dex` for a builder-run exchange |
 | Spot balances | `{"type":"spotClearinghouseState","user":"0x..."}` | Needed for total equity |
 | Mark prices | `{"type":"metaAndAssetCtxs"}` | Distance to liquidation |
-| Funding paid | `{"type":"userFunding","user":"0x...","startTime":1797897600000}` | Signed from the account's side |
+| Funding paid | `{"type":"userFunding","user":"0x...","startTime":1797897600000}` | Above zero was received. Days older than about a week come as one total each |
 | Fee rates | `{"type":"userFees","user":"0x..."}` | `userCrossRate` is the taker rate |
 
 `{"type":"perpDexs"}` names the builder-run exchanges. A main-exchange read misses positions on the others, so read each one, or say which you skipped.

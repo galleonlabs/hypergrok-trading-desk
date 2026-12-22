@@ -4,7 +4,7 @@ description: "Use when someone has their own trading idea for Hyperliquid perps,
 license: MIT
 compatibility: "Writing rules works anywhere. A test needs a session that can read public web data and run calculations. No account, key or wallet."
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
   author: "Andrew Wilkinson and Galleon Labs"
 ---
 
@@ -45,7 +45,7 @@ Times are milliseconds since 1 January 1970, UTC. Count what arrived against wha
 ## 3. Run it fairly
 
 - **No looking ahead.** A signal uses only finished candles. The trade happens at the next open.
-- **Costs in.** Charge the taker fee on both sides (0.045% is the base rate), funding for every hour held, and slippage on both sides. Use 5 bps a side unless the user gives a better figure. Say which you used.
+- **Costs in.** Charge the taker fee on both sides (0.045% is the base rate), funding for every hour held, and slippage on both sides. Use 5 bps a side, and 10 bps when a stop fills, unless the user gives better figures. Say which you used.
 - **Stop inside a candle.** If a candle touches both the stop and the target, count the stop.
 - **Hold back the latest 20%.** Don't look at it until the rules are final. Report it separately.
 - **Looking spends it.** If the rules change after that, the held-back data is no longer unseen. Say so, and that only new data can test the idea now.

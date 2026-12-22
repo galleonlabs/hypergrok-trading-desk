@@ -4,7 +4,7 @@ description: "Use when someone shares a Hyperliquid account address or asks how 
 license: MIT
 compatibility: "Needs a session that can read public web data. No account, key or wallet."
 metadata:
-  version: "2.0.0"
+  version: "2.0.1"
   author: "Andrew Wilkinson and Galleon Labs"
 ---
 
@@ -33,6 +33,7 @@ Send each body as a POST to `https://api.hyperliquid.xyz/info`, with no credenti
 | Spot balances | `{"type":"spotClearinghouseState","user":"0x..."}` | Needed for total equity |
 | Mark prices | `{"type":"metaAndAssetCtxs"}` | Distance to liquidation |
 | Funding paid | `{"type":"userFunding","user":"0x...","startTime":1797897600000}` | Above zero was received. Days older than about a week come as one total each |
+| Recent fills | `{"type":"userFills","user":"0x..."}` | Latest 2,000, newest first. To rebuild a trade, use `hyperliquid-trade-review` |
 | Fee rates | `{"type":"userFees","user":"0x..."}` | `userCrossRate` is the taker rate |
 
 `{"type":"perpDexs"}` names the builder-run exchanges. A main-exchange read misses positions on the others, so read each one, or say which you skipped.

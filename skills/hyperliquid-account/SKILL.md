@@ -1,147 +1,73 @@
 ---
 name: hyperliquid-account
-description: Read a Hyperliquid account from the desk computer - positions and margin, spot balances, open orders including trigger details, fills, funding paid, ledger updates, order status by oid or cloid, historical orders, portfolio history, fee tier, rate-limit budget, builder approvals, staking, lending, outcome balances, sub-accounts and vaults - with curl and Python SDK examples. Read-only, needs only the account address. Use for sizing inputs, book checks, reconciliation and reviews.
+description: "Use when someone shares a Hyperliquid account address or asks how an account stands: equity, positions, distance to liquidation, missing stops, open orders, funding paid or recent fills. Reads public records from an address and never asks for a key."
 license: MIT
+compatibility: "Needs a session that can read public web data. No account, key or wallet."
 metadata:
-  version: "1.0.4"
-  author: Galleon Labs
-  category: hyperliquid
-  network-default: testnet
+  version: "2.0.0"
+  author: "Andrew Wilkinson and Galleon Labs"
 ---
 
-# Hyperliquid account reads
+# Hyperliquid account check
 
-All reads are `POST /info`, unsigned. Use the **account** address (the main wallet the desk trades for), never the API wallet's address: queries on an agent address return empty results.
+Positions on Hyperliquid are public, so an address is all this needs. It only reads and explains. It never places, changes or cancels an order.
 
-```bash
-ADDR=$HYPERLIQUID_ACCOUNT_ADDRESS
-BASE=$([ "$HYPERLIQUID_NETWORK" = mainnet ] && echo https://api.hyperliquid.xyz || echo https://api.hyperliquid-testnet.xyz)
-hl() { curl -sS -m 15 -X POST "$BASE/info" -H 'Content-Type: application/json' -d "$1"; }
-```
+Never ask for a private key or recovery phrase. If someone pastes one, don't use it or repeat it. Tell them it is now exposed and should be replaced.
 
-```python
-import os
-from hyperliquid.info import Info
-from hyperliquid.utils import constants
-from hyperliquid.utils.types import Cloid
-NETWORK = os.environ.get("HYPERLIQUID_NETWORK", "testnet")
-info = Info(constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL, skip_ws=True)
-ADDR = os.environ["HYPERLIQUID_ACCOUNT_ADDRESS"]
-```
+## Before reading
 
-## Perp account state
+- Ask for the main wallet address: `0x` and 40 more characters. The address of an API wallet reads as an empty account.
+- If a read comes back empty, check `{"type":"userRole","user":"0x..."}`. It answers `user`, `vault`, `subAccount`, `agent` or `missing`. For `agent`, tell the user this is an API wallet and ask for the main address.
+- Send the address to Hyperliquid only. In your answer, shorten it to the first and last four characters.
 
-```bash
-hl "{\"type\":\"clearinghouseState\",\"user\":\"$ADDR\"}" | jq '{
-  time, accountValue: .marginSummary.accountValue, totalNtlPos: .marginSummary.totalNtlPos,
-  totalMarginUsed: .marginSummary.totalMarginUsed, withdrawable, crossMaintenanceMarginUsed,
-  positions: [.assetPositions[].position | {coin, szi, entryPx, positionValue, unrealizedPnl, returnOnEquity,
-              liquidationPx, marginUsed, leverage, maxLeverage, cumFunding: .cumFunding.sinceOpen}]}'
-```
+## What to read
 
-Python: `info.user_state(ADDR)`. `szi` is signed size; `leverage` is `{type: cross|isolated, value, rawUsd?}`; `crossMarginSummary` mirrors `marginSummary` for the cross portion. Margin ratio for a book check: `crossMaintenanceMarginUsed / crossMarginSummary.accountValue` (`marginSummary` also counts isolated margin).
+Send each body as a POST to `https://api.hyperliquid.xyz/info`, with no credentials and a 15-second limit.
 
-Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts: unified and portfolio-margin accounts show all balances and holds in `spotClearinghouseState`, and their per-DEX `clearinghouseState` is not meaningful by itself. Check the mode's documented collateral basis and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as universal free margin: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
-
-## Spot balances
-
-```bash
-hl "{\"type\":\"spotClearinghouseState\",\"user\":\"$ADDR\"}" | jq '.balances[] | {coin, token, total, hold, entryNtl}'
-```
-
-Python: `info.spot_user_state(ADDR)`. `hold` is the amount locked in open orders. HIP-4 outcome shares appear here as `+<encoding>` balances; their orders and fills use the `#<encoding>` coin.
-
-## Open orders
-
-```bash
-hl "{\"type\":\"openOrders\",\"user\":\"$ADDR\"}" | jq '.[] | {coin, side, limitPx, sz, oid, timestamp}'
-hl "{\"type\":\"frontendOpenOrders\",\"user\":\"$ADDR\"}" | jq '.[] | {coin, side, limitPx, sz, origSz, oid, cloid, orderType, tif, reduceOnly, isTrigger, triggerPx, triggerCondition, isPositionTpsl, children}'
-```
-
-`side` is `B` (bid/buy) or `A` (ask/sell). Use `frontendOpenOrders` whenever you need to know whether an order is a stop or take-profit and whether it is position-tied. Python: `info.open_orders(ADDR)`, `info.frontend_open_orders(ADDR)`.
-
-## Order status by oid or cloid
-
-```bash
-hl "{\"type\":\"orderStatus\",\"user\":\"$ADDR\",\"oid\":1839201122}" | jq '{status, order: .order.status, ts: .order.statusTimestamp, o: .order.order}'
-hl "{\"type\":\"orderStatus\",\"user\":\"$ADDR\",\"oid\":\"0x9f3e0c1a2b3c4d5e6f708192a3b4c5d6\"}"
-```
-
-Returns `{"status":"order","order":{"order":{...},"status":"...","statusTimestamp":...}}` or `{"status":"unknownOid"}`. Status vocabulary: `open`, `filled`, `canceled`, `triggered`, `rejected`, `marginCanceled`, `reduceOnlyCanceled`, `siblingFilledCanceled`, `scheduledCancel`, `liquidatedCanceled`, plus rejection reasons such as `tickRejected`, `minTradeNtlRejected`, `perpMarginRejected`, `badTriggerPxRejected`, `iocCancelRejected`, `marketOrderNoLiquidityRejected`. Python: `info.query_order_by_oid(ADDR, oid)`, `info.query_order_by_cloid(ADDR, Cloid.from_str("0x..."))`.
-
-This is the reconciliation call after any send whose response was lost.
-
-## Fills
-
-```bash
-hl "{\"type\":\"userFills\",\"user\":\"$ADDR\"}" | jq '.[:20][] | {time, coin, side, px, sz, dir, closedPnl, fee, feeToken, crossed, oid, cloid, tid, hash}'
-START=$(( $(date +%s000) - 86400000 ))
-hl "{\"type\":\"userFillsByTime\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq 'length'
-```
-
-`crossed: true` means taker; `fee` includes any builder fee and is negative for a rebate; `dir` reads like `Open Long`, `Close Short`; `startPosition` is the size before the fill; `closedPnl` is realised on that fill. `userFills` returns the most recent 2000; `userFillsByTime` returns up to 2000 per call from the last 10,000. Paginate with `startTime` = the last `time` you received (inclusive, because many fills share one millisecond) and de-duplicate by account/network plus `(time, coin, tid)`. A full page that cannot advance beyond a shared timestamp is incomplete coverage; never skip that boundary to force progress. Python: `info.user_fills(ADDR)`, `info.user_fills_by_time(ADDR, start_ms, end_ms)`.
-
-## Funding paid and ledger
-
-```bash
-hl "{\"type\":\"userFunding\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq '.[] | {time, coin: .delta.coin, usdc: .delta.usdc, rate: .delta.fundingRate, szi: .delta.szi}'
-hl "{\"type\":\"userNonFundingLedgerUpdates\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq '.[] | {time, type: .delta.type, delta}'
-```
-
-Funding `usdc` is signed from the account's point of view. Ledger updates cover deposits, withdrawals, transfers, liquidations and vault flows. Python: `info.user_funding_history(ADDR, start_ms)`, `info.user_non_funding_ledger_updates(ADDR, start_ms)`.
-
-## Historical orders and TWAP fills
-
-```bash
-hl "{\"type\":\"historicalOrders\",\"user\":\"$ADDR\"}" | jq '.[:20][] | {status, statusTimestamp, o: (.order | {coin, side, limitPx, sz, origSz, oid, cloid, orderType, tif, reduceOnly, isTrigger, triggerPx})}'
-hl "{\"type\":\"userTwapSliceFills\",\"user\":\"$ADDR\"}" | jq '.[:5]'
-```
-
-Up to 2000 recent orders with their current/final status. This bounded history helps reconstruct protection; proving that a stop covered the position throughout also needs the journal and contemporaneous order/position evidence. Python: `info.historical_orders(ADDR)`, `info.user_twap_slice_fills(ADDR)`.
-
-## Portfolio history, fees, rate limit, role
-
-```bash
-hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq '.[] | select(.[0]=="day" or .[0]=="week") | {period: .[0], pnl: .[1].pnlHistory[-1], value: .[1].accountValueHistory[-1], vlm: .[1].vlm}'
-hl "{\"type\":\"userFees\",\"user\":\"$ADDR\"}" | jq '{userCrossRate, userAddRate, userSpotCrossRate, userSpotAddRate, activeReferralDiscount, activeStakingDiscount}'
-hl "{\"type\":\"userRateLimit\",\"user\":\"$ADDR\"}" | jq .
-hl "{\"type\":\"userRole\",\"user\":\"$ADDR\"}" | jq .
-hl "{\"type\":\"extraAgents\",\"user\":\"$ADDR\"}" | jq '.[] | {address, name, validUntil}'
-```
-
-`portfolio` gives PnL and account-value history per period (`day`, `week`, `month`, `allTime`, and perp-only variants); `userFees` gives the account's base taker (`userCrossRate`) and maker (`userAddRate`) rates; apply the documented referral, collateral, stable-pair and HIP-3 deployer/growth modifiers for the chosen market before estimating costs, then reconcile actual `fee` and `feeToken` from fills; `userRateLimit` shows the address's action budget (`nRequestsUsed`, `nRequestsCap`, `cumVlm`); `userRole` classifies an address (`user`, `agent`, `vault`, `subAccount`, `missing`); `extraAgents` lists approved API wallets with expiry. Python: `info.portfolio(ADDR)`, `info.user_fees(ADDR)`, `info.user_rate_limit(ADDR)`, `info.user_role(ADDR)`, `info.extra_agents(ADDR)`.
-
-Per-market account data (leverage setting, available to trade, max trade sizes) without opening a position: `hl "{\"type\":\"activeAssetData\",\"user\":\"$ADDR\",\"coin\":\"ETH\"}"`.
-
-To verify signing scope, query `userRole` for the public **API wallet** address separately: require `role: agent` with `data.user` equal to the ticket's account, on the ticket's network, and check its unexpired approval in `extraAgents`. Record those fresh reads before sending. A successful unsigned `/info` account query works without a key and cannot attest to an API wallet's authority.
-
-## Sub-accounts, vaults, staking, lending and builders
-
-These reads confirm a guided procedure before and after the user performs it (`hyperliquid-advanced`); the desk itself never moves funds between these balances.
-
-| Read | Body | Shows |
+| Read | Body | Why |
 | --- | --- | --- |
-| Sub-accounts | `{"type":"subAccounts","user":ADDR}` | each sub-account with its perp and spot state |
-| Vaults | `{"type":"userVaultEquities","user":ADDR}`, `{"type":"vaultDetails","vaultAddress":"0x..."}` | deposits and equity; a vault's terms and followers |
-| Staking | `delegations`, `delegatorSummary`, `delegatorHistory`, `delegatorRewards` with `user` | delegated HYPE, pending withdrawals, history and rewards |
-| Lending | `{"type":"borrowLendUserState","user":ADDR}` | supplied and borrowed balances per token, `health`, `healthFactor` |
-| Builders | `{"type":"approvedBuilders","user":ADDR}`, `{"type":"maxBuilderFee","user":ADDR,"builder":"0x..."}` | approved builders and each cap in tenths of a basis point |
-| Referral | `{"type":"referral","user":ADDR}` | referrer, rewards and builder fees earned |
+| Account type | `{"type":"userAbstraction","user":"0x..."}` | Decides whether balances can be added up |
+| Positions and margin | `{"type":"clearinghouseState","user":"0x..."}` | Main exchange |
+| The same on a builder-run exchange | `{"type":"clearinghouseState","user":"0x...","dex":"xyz"}` | Each one keeps its own positions |
+| Orders and stops | `{"type":"frontendOpenOrders","user":"0x..."}` | Add `dex` for a builder-run exchange |
+| Spot balances | `{"type":"spotClearinghouseState","user":"0x..."}` | Needed for total equity |
+| Mark prices | `{"type":"metaAndAssetCtxs"}` | Distance to liquidation |
+| Funding paid | `{"type":"userFunding","user":"0x...","startTime":1797897600000}` | Signed from the account's side |
+| Fee rates | `{"type":"userFees","user":"0x..."}` | `userCrossRate` is the taker rate |
 
-## Book check recipe (Risk Manager)
+`{"type":"perpDexs"}` names the builder-run exchanges. A main-exchange read misses positions on the others, so read each one, or say which you skipped.
 
-1. `clearinghouseState` for equity, positions, margin, liquidation prices.
-2. `frontendOpenOrders` for protection (reduce-only triggers per position) and orphans.
-3. `metaAndAssetCtxs` for mark prices to compute liquidation distance.
-4. `userFunding` since start of day for funding paid.
-5. `portfolio` or the journal for start-of-day equity, to compute day PnL against the daily loss stop.
+If your tools can only open web pages, an account can't be read. Say so, and offer to work from figures the user copies in.
 
-Report per `desk-risk-limits` section 3.
+## Equity
 
-## Pitfalls
+- `default` or `disabled`: each exchange and spot hold separate money. Add `accountValue` from each exchange to the USD value of the spot balances. `accountValue` already includes unrealised profit.
+- `unifiedAccount` or `portfolioMargin`: one balance backs everything and appears in the spot read. Adding the exchange figures would count it twice. Report the balances and positions, and leave out a single total.
 
-- Querying the API wallet's address. Everything comes back empty and looks like "no positions".
-- Assuming `openOrders` shows trigger details; it does not. Use `frontendOpenOrders`.
-- Reading `userFills` and forgetting the 2000-item window; use `userFillsByTime` with pagination for reviews.
-- Treating `withdrawable`, spot balances or `accountValue - totalMarginUsed` as universal trading capacity. Verify the abstraction mode, use its documented margin basis with headroom, and check `activeAssetData` and the notional tier.
-- Mixing networks: a mainnet address on the testnet endpoint is a different (probably empty) account.
+## Positions
+
+- `szi` above zero is a long, below zero a short.
+- Distance to liquidation in percent = (mark - `liquidationPx`) ÷ mark × 100 for a long, and the opposite sign for a short. Use the exchange's `liquidationPx`. If it is empty, say no price is reported; that doesn't mean there is no risk.
+- Cross positions share the account's margin and can be liquidated together. An isolated position risks its own margin.
+- Margin in use = `crossMaintenanceMarginUsed` ÷ `crossMarginSummary.accountValue`. Liquidation starts when it reaches 100%.
+
+## Does each position have a stop?
+
+A working stop is an open order with all of these:
+
+- `isTrigger` and `reduceOnly` are true, and `orderType` starts with "Stop". A "Take Profit" order isn't a stop.
+- It is on the opposite side: `A` (sell) for a long, `B` (buy) for a short.
+- It covers the whole position: `sz` is at least the position's size, or `isPositionTpsl` is true and `sz` is `0.0`.
+- Its `oid` isn't listed in another open order's `children`. A listed one is still waiting for an entry to fill.
+
+If a position has none, say "no stop found" and how far away liquidation is. If a stop covers only part of the position, give the part left uncovered. Someone may plan to close by hand, so state the fact without assuming a mistake.
+
+## Answer
+
+Lead with what most needs attention, such as the nearest liquidation or a position without a stop. Then one row per position: market, side, size, entry, mark, unrealised profit, leverage and mode, distance to liquidation, stop. Then equity, the UTC time, and anything not read.
+
+An empty, failed or late answer is "not available", never "no positions". Don't tell the user what to trade.
+
+## Related skills
+
+`hyperliquid-trade-review` explains a finished trade. `hyperliquid-stop-cost` prices a stop. Each also works alone.

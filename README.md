@@ -1,173 +1,35 @@
-<h1>
-<picture>
-  <source media="(max-width: 600px)" srcset="assets/opening-bell-mobile.svg">
-  <img src="assets/opening-bell.svg" width="100%" alt="HyperGrok">
-</picture>
-</h1>
+# HyperGrok
 
-HyperGrok is a Hyperliquid trading desk for AI agents. Ask for a market brief with no keys. Seven roles share the work, from checking the order book to reviewing a trade. Only the Execution Trader can send an order.
+**Read a Hyperliquid market, account or trade before you act on it.**
 
-Trading requires your own Hyperliquid API wallet, which cannot withdraw funds. By default, you approve each ticket before it goes to the exchange.
+Five read-only skills for Hyperliquid perpetuals. Claude checks the live price, funding and order book, reads an account from its public address, works out what a stop would really cost, and tests an idea with the costs left in.
 
-[Setup](#start) · [Supported tools](#other-runtimes) · [Trading controls](#trading-controls) · [Product page](https://andrewwilkinson.io/tools/hypergrok/) · [Releases](https://github.com/galleonlabs/hypergrok-trading-desk/releases)
+## What you can ask
 
-## Try it now, no keys
+> Brief me on ETH on Hyperliquid: price, funding, open interest, and how much would trade within 10 bps.
 
-```bash
-git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git
-cd hypergrok-trading-desk
-python3 scripts/opening_bell.py --coin ETH
-```
+> Is anything at risk in [account address]? Show how far each position is from liquidation and whether it has a stop.
 
-To find the venue for a ticker, run `python3 scripts/opening_bell.py --find TSLA`. Use any returned symbol with `--coin` to read that specific market.
+> I'm looking at an ETH long at 3,000 with a stop at 2,900. The account is $10,200 and I'd risk 0.5%. What size fits once slippage and fees are counted?
 
-For an agent or shell pipeline, add `--json`. Run `python3 scripts/opening_bell.py --schema` to inspect the output fields and exit codes offline.
+## Skills
 
-Opening Bell reads price, funding, open interest, spread and depth from Hyperliquid’s public `/info` endpoint. It needs Python 3.9 or later and no wallet or API key.
-
-| Distance from mid | Bids | Asks |
-| ---: | ---: | ---: |
-| 5 bp | $2.18M | $3.21M |
-| 10 bp | $6.58M | $5.11M |
-| 25 bp | $15.83M | $16.52M |
-
-[ETH perpetual snapshot](https://github.com/galleonlabs/hypergrok-trading-desk/blob/9061f76f5c936d44a8041bdddccfdf7d81857adb/assets/opening-bell.gif) at a mid price of $1,477.65.
-
-Recorded on 13 December 2026 at 17:59 UTC. The 25 bp band uses a coarser order book, so its edge can shift by one price bucket. Run the command for a fresh snapshot.
-
-## Start
-
-**Grok Bot.** Paste this into your Bot to start from the reviewed release:
-
-> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.1/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.1/SETUP.md for the complete runbook, and finish with its evidence receipt.
-
-The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md)
-
-<a id="other-runtimes"></a>**Other runtimes.** The same skills and ticket process, with the roles and controls each tool supports:
-
-| Runtime | Install | What loads |
-| --- | --- | --- |
-| Claude Code | [Plugin marketplace](docs/hyperliquid-claude-code.md) | Skills, seven subagents and a backstop hook that asks before likely exchange writes; it cannot see imported helpers or check sizing |
-| Grok Build app (formerly Cursor) | [Local plugin](docs/hyperliquid-cursor.md) | Skills, seven role profiles and the desk rules |
-| Codex | [Codex marketplace](docs/hyperliquid-codex.md) | Skills, with roles run as labelled passes |
-| Gemini CLI | [Extension](docs/hyperliquid-gemini-cli.md) | Skills and `GEMINI.md`, with roles run as labelled passes |
-| Grok Build terminal | [Pinned release](docs/hyperliquid-grok-build.md) | Skills and seven agents; the desk rules are not a plugin component there |
-
-In Claude Code 2.1.275 or later, install directly with `/plugin install hypergrok --marketplace galleonlabs/hypergrok-trading-desk`. The hook needs `python3`, and 2.1.314 or later to cover commands the Monitor tool starts.
-
-After installing, load `desk-operating-model` first. Skills alone do not enforce exchange permissions: verify your runtime's own approval control covers exchange writes before you provision a key.
-
-<details>
-<summary><strong>Skills-only and npm installs</strong></summary>
-
-To inspect the seventeen portable skills before choosing any, append `--list` to the command below. To install just public market research, append `--skill hyperliquid-market-data`.
-
-As portable skills, with Node 22.20 or later:
-
-```
-npm exec --package=skills@1.11.0 -- skills add galleonlabs/hypergrok-trading-desk
-```
-
-As an npm resource package:
-
-```bash
-npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.11.1
-python3 node_modules/hypergrok-trading-desk/scripts/desk_doctor.py --offline
-```
-
-The package holds the instructions, role profiles, plugin manifests and Python tools. It has no JavaScript entry point, dependencies or install hooks, and installing it does not start a desk or connect a wallet.
-
-</details>
-
-## Meet the desk
-
-You bring the ideas. Each role owns one stage and hands its evidence to the next.
-
-| Role | What it does for you |
+| Skill | Use it to |
 | --- | --- |
-| **Desk Lead** | Your main contact. Routes work and keeps every trade on the same path. |
-| **Market Analyst** | Live Hyperliquid data: price, depth, funding, open interest, candles. Timestamped and sourced. |
-| **Research Analyst** | Fundamentals, news, catalysts, onchain and social context. |
-| **Strategist** | Turns your idea into explicit rules, backtests it on Hyperliquid history and paper-trades it on testnet. |
-| **Risk Manager** | Keeps your written limits, sizes every trade from your live account, and can say no. |
-| **Execution Trader** | The one role with the keys. Sends the approved ticket once and reconciles it from the exchange record. |
-| **Trade Reviewer** | Keeps the journal and grades process and outcome separately. |
+| `hyperliquid-market-data` | Read price, funding, open interest, spread and depth for any perp, including stocks and commodities |
+| `hyperliquid-account` | Check positions, distance to liquidation and missing stops from a public address |
+| `hyperliquid-stop-cost` | See what a stop would really cost, and the size that fits a risk budget |
+| `hyperliquid-strategy-test` | Turn an idea into fixed rules and test it with costs and unseen data |
+| `hyperliquid-trade-review` | Rebuild a finished trade from its fills: slippage, fees, funding and result |
 
-In Grok Bot, six sit on the **Trading Floor** group chat and the Trade Reviewer works by DM.
+## Where requests go
 
-## A day on the desk
+Claude asks Hyperliquid's public data address (`api.hyperliquid.xyz`) about markets and about the account addresses you give it. When a session can only open web pages, it uses CoinGecko's public data (`api.coingecko.com`) for prices instead. Neither needs an account. Nothing goes to Galleon Labs. An account address is public, but it can point to you, so share only one you are happy to use here.
 
-**"Brief me on ETH."** The Market Analyst posts price, funding, open interest, volume and depth from the exchange, with sources and UTC times.
+## Limits
 
-**"I want to long ETH at 3,000 with a stop at 2,900."** The Desk Lead opens a proposal. The Risk Manager reads the account and returns a sized ticket (illustrative figures):
+The skills need a Claude session that can reach the web. They only read and explain. They hold no keys, connect to no wallet, and never place, change or cancel an order. This edition leaves out the order tools in the GitHub project. Prices move by the second, so every figure carries its time. Perpetuals can be liquidated. Nothing here is financial advice.
 
-```
-TICKET HG-20260816-01 | mainnet
-market ETH-PERP  side buy  size 0.4827 ETH (~$1,448)
-entry limit 3,000 Gtc     stop sell 0.4827 @ 2,900 market (sent with the entry)
-risk $51.00 = 0.5% of equity $10,200 (clearinghouseState 14:11 UTC)  R = 100
-sized on a stressed stop: 100 + 3.00 slippage + 2.65 fees = 105.65 per ETH
-approve with: "approve HG-20260816-01"
-```
+## Credit, licence and support
 
-You type `approve HG-20260816-01`. Once the pre-send checks and your runtime's approval gate pass, the Execution Trader sends entry and stop as one grouped order, reconciles the exchange response and reports the order ids. The Trade Reviewer records costs, process and outcome.
-
-**"Can we test whether funding extremes mean-revert?"** The Strategist writes the rules with you, collects and verifies the history, then reports costs, funding assumptions, holdout results and the trade distribution. Missing history stays visible.
-
-**"Watch ETH and tell me if funding flips negative."** A routine watches the WebSocket feed and pings you when it happens.
-
-## Trading controls
-
-By default, you approve each ticket by ID. Only the Execution Trader can send it, once. New actions are rehearsed on testnet by default. The Trade Reviewer scores the decision separately from the outcome.
-
-- **The approval gate sits outside the chat.** In Grok Bot it is an Auto-review **Ask first** rule, because a Bot that can read an approval could also write one. A model decides whether an action matches that rule, so treat it as a strong prompt. The hard limits are what the API wallet can do and how much the account holds.
-- **The API wallet can trade but cannot withdraw** or send funds to another wallet. It can still sign some moves inside your own account (between balances, sub-accounts, vaults and staking) and spend HYPE or USDC on fees; the desk leaves those to you.
-- **A stressed stop is an assumption, not a cap.** Actual losses can exceed it. [What a stop costs](docs/STOP_COST.md)
-
-**Opt-in automation.** In Claude Code only, you can write a [standing mandate](docs/STANDING_MANDATE.md): your own markets, limits and daily loss stop. Orders inside it go out without asking. Its limits are yours and may exceed the default ceilings, and testnet rehearsal becomes your call. Each order still needs a Risk PASS, a resting stop and a journal entry. The desk never writes or widens a mandate, and one line revokes it.
-
-Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
-
-## Tools
-
-Six read-only Python tools ship with the desk. Each uses only the standard library, needs no key, signs nothing, and offers `--schema` and `--json` for scripts. Network reads go to Hyperliquid's public `/info` endpoint.
-
-| Tool | What it answers |
-| --- | --- |
-| [`opening_bell.py`](scripts/opening_bell.py) | What is this market doing now? Prices, funding, open interest, spread and depth at 5/10/25 bps, including HIP-3 markets such as `xyz:TSLA`. |
-| [`stop_cost.py`](docs/STOP_COST.md) | What does my stop really cost? Sizes one trade on the drawn and the stressed stop from the live book. |
-| [`account_read.py`](docs/ACCOUNT_READ.md) | What does this account hold? Positions and equity across the main DEX, every HIP-3 DEX and spot. |
-| [`research_dataset.py`](docs/RESEARCH_DATASETS.md) | Is my backtest history complete? Collects candles and funding into a hashed bundle and replays it offline. |
-| [`desk_doctor.py`](scripts/desk_doctor.py) | Is my install intact? Checks the release, roles, skill hashes, desk folders and public connectivity. |
-| [`standing_mandate.py`](docs/STANDING_MANDATE.md) | Is the mandate I wrote valid? An offline check of every field. |
-
-## Docs
-
-| Doc | What it covers |
-| --- | --- |
-| [How the desk works](docs/ARCHITECTURE.md) | Roles, files and trust boundaries |
-| [FAQ](docs/FAQ.md) | Keys, approvals, testnet, customising the team |
-| [Skills index](skills/README.md) | All seventeen skills and who uses them |
-| [Setup runbook](SETUP.md) | What a Grok Bot follows to build the desk |
-| [Grok Bot template](docs/GROK_BOT_TEMPLATE.md) | Why no shared template is published, and how to publish one |
-| [Provenance](docs/PROVENANCE.md) | Sources, SDK versions and licences |
-| [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) | |
-
-Listed on the [HypurrCollective ecosystem map](https://www.hypurr.co/ecosystem-projects/hypergrok), [skills.sh](https://www.skills.sh/galleonlabs/hypergrok-trading-desk), [cursor.directory](https://cursor.directory/plugins/hypergrok) and [botdirectory.ai](https://botdirectory.ai/bots/hypergrok-trading-desk).
-
-## Help and updates
-
-- Releases: GitHub **Watch → Custom → Releases**, or the [release page](https://github.com/galleonlabs/hypergrok-trading-desk/releases).
-- Setup help: the [FAQ](docs/FAQ.md), then [Discussions](https://github.com/galleonlabs/hypergrok-trading-desk/discussions). Share your runtime, release and failing command; keep keys and account details out.
-- Bugs: [open an issue](https://github.com/galleonlabs/hypergrok-trading-desk/issues/new/choose) with a reproduction and sanitized output.
-- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md), the [fork review](docs/FORK_REVIEW.md) and the [community guidelines](CODE_OF_CONDUCT.md).
-
-## What HyperGrok is not
-
-There is no HyperGrok token and there will not be one. There is no `hypergrok` command-line binary, no bundled strategy or signal, and no profit claim. Posts showing otherwise are not from this project. [FAQ](docs/FAQ.md#what-it-is-not)
-
-## License and credit
-
-[MIT](LICENSE). Created by [Andrew Wilkinson](https://andrewwilkinson.io) and [Galleon Labs](https://github.com/galleonlabs). Find Andrew on [GitHub](https://github.com/ADWilkinson) or [X](https://x.com/andrewwilkinson), or [sponsor his open-source work](https://github.com/sponsors/ADWilkinson). Keep the copyright and permission notice when you reuse it; [ATTRIBUTION.md](ATTRIBUTION.md) has a ready-to-copy credit line. A [star](https://github.com/galleonlabs/hypergrok-trading-desk) is appreciated and optional.
-
-Also from Galleon Labs: [crypto-defi-skills](https://github.com/galleonlabs/crypto-defi-skills#install-only-what-you-need), individual DeFi workflows for an existing agent.
+Made by Andrew Wilkinson and Galleon Labs, who have no connection with Hyperliquid, xAI or CoinGecko. [MIT licensed](LICENSE): keep the licence notice when you reuse the text. The [project is on GitHub](https://github.com/galleonlabs/hypergrok-trading-desk). Report a mistake in [GitHub issues](https://github.com/galleonlabs/hypergrok-trading-desk/issues) or email gm@galleonlabs.io.

@@ -1,14 +1,20 @@
 {
   "name": "hypergrok",
-  "description": "Turn your agent into a Hyperliquid trading desk: seven specialist roles with full system prompts and seventeen skills for research, risk, execution and review.",
-  "version": "1.11.1",
-  "author": {
-    "name": "Andrew Wilkinson",
-    "url": "https://github.com/ADWilkinson"
-  },
+  "version": "2.0.0",
+  "description": "Live Hyperliquid prices, funding and depth, account checks and what a stop really costs. Read-only.",
   "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
-  "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
   "license": "MIT",
-  "keywords": ["hyperliquid", "trading-desk", "agents", "grok-bot", "agent-skills"],
-  "hooks": "./hooks/exchange-write-gate.json"
+  "keywords": [
+    "agent-skills",
+    "hyperliquid",
+    "perpetuals",
+    "funding",
+    "market-data",
+    "risk"
+  ],
+  "author": {
+    "name": "Andrew Wilkinson"
+  },
+  "repository": "https://github.com/galleonlabs/hypergrok-trading-desk",
+  "displayName": "HyperGrok"
 }

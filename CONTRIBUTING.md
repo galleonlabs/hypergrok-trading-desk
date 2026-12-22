@@ -50,6 +50,14 @@ After a skill edit, also run `validate-agent-skills skills`. `check.sh` fails on
 
 Versions number this repository's instruction set, not anything it installs. `v1.1.0` is the first tag: the 1.0.0 changelog entry describes this desk, but the tag of that name pointed at an unrelated earlier project and was removed.
 
+## Claude directory edition
+
+Claude's plugin directory follows the `claude-directory` branch, not `main`. That branch holds a separate read-only edition: five skills, with no order tools, scripts, hooks, roles or rule files. The directory accepts no crypto transactions, and takes the rest only from Verified publishers.
+
++ Never merge `main` into it. Copy a fix across by hand, and leave out anything that signs, sends or runs.
++ It has its own version numbers and no release tag. `scripts/check.sh` isn't on that branch, so run `validate-agent-skills skills` and `claude plugin validate .` there instead.
++ The directory scans what you push. Check new wording on a side branch with the portal's **Validate** button first: a refused version can also hold back the publisher's other plugins.
+
 ## Credit and reuse
 
 Keep existing authorship and licence notices in contributions and derived work. [ATTRIBUTION.md](ATTRIBUTION.md) explains the MIT notice and offers an optional credit line.

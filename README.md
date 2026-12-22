@@ -24,7 +24,7 @@ Five read-only skills for Hyperliquid perpetuals. Claude checks the live price, 
 
 ## Where requests go
 
-Claude asks Hyperliquid's public data address (`api.hyperliquid.xyz`) about markets and about the account addresses you give it. When a session can only open web pages, it uses CoinGecko's public data (`api.coingecko.com`) for prices instead. Neither needs an account. Nothing goes to Galleon Labs. An account address is public, but it can point to you, so share only one you are happy to use here.
+Claude asks Hyperliquid's public data address (`api.hyperliquid.xyz`) about markets and about the account addresses you give it. When a session can only open web pages, it uses CoinGecko's public data (`api.coingecko.com`) for prices instead. Neither needs an account. Nothing goes to Galleon Labs. An account address is public, but it can point to you, so share only one you are happy to use here. See [privacy](PRIVACY.md).
 
 ## Limits
 

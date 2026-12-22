@@ -1,6 +1,6 @@
 {
   "name": "hypergrok",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Live Hyperliquid prices, funding and depth, account checks and what a stop really costs. Read-only.",
   "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
   "license": "MIT",

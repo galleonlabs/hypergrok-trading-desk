@@ -10,7 +10,7 @@ Five read-only skills for Hyperliquid perpetuals. Claude checks the live price, 
 
 > Is anything at risk in [account address]? Show how far each position is from liquidation and whether it has a stop.
 
-> I'm looking at an ETH long at 3,000 with a stop at 2,900. The account is $10,200 and I'd risk 0.5%. What size fits once slippage and fees are counted?
+> I'm thinking of an ETH long here with a stop 3% below. The account is $10,000 and I'd risk 0.5%. What size fits once slippage and fees are counted?
 
 ## Skills
 

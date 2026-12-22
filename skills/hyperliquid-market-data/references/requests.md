@@ -18,7 +18,7 @@ All of these are a POST with a JSON body to `https://api.hyperliquid.xyz/info`. 
 - Description: `name`, `szDecimals` (decimals allowed in a size), `maxLeverage`, `marginTableId`, and `isDelisted` when it applies.
 - Live figures: `midPx`, `markPx`, `oraclePx`, `prevDayPx`, `funding` (hourly, as a decimal), `openInterest` (in coins), `dayNtlVlm` (24-hour volume in USD).
 
-The first entry in `perpDexs` is empty and stands for the main exchange. An unknown exchange name gives an error on most requests, but `allMids` returns an empty answer that looks like success. To find a ticker, search the names in `perpCategories`, then the main `universe`.
+The first entry in `perpDexs` is empty and stands for the main exchange. An unknown exchange name gives an error on most requests, but `allMids` returns an empty answer that looks like success. To find a ticker, search the names in `perpCategories`, then the main `universe`. `perpCategories` still lists markets that have closed, so check `isDelisted` in each exchange's `universe`.
 
 Margin limits come from `marginTables` in the first list. Match `marginTableId`, then use the tier whose `lowerBound` is the largest one at or below the position's USD value. An id below 50 is not in the table: it means one tier, with that number as the maximum leverage.
 

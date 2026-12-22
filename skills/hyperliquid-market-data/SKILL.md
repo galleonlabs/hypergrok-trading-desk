@@ -22,7 +22,7 @@ Never answer from memory. A failed read is "not available", not zero.
 
 ## Market brief
 
-1. **Settle which market.** A plain name such as `ETH` is on the main exchange. A prefix such as `xyz:TSLA` names a builder-run exchange with its own book, price source and funding. The same ticker on two of them is two markets: list them with 24-hour volume and let the user choose, unless the question already settles it.
+1. **Settle which market.** A plain name such as `ETH` is on the main exchange. A prefix such as `xyz:TSLA` names a builder-run exchange with its own book, price source and funding. The same ticker on two of them is two markets: list them with 24-hour volume and let the user choose, unless the question already settles it. To find every one, search the names in `{"type":"perpCategories"}` as well as the main list, and leave out any marked `isDelisted`. Until you have done both, don't say how many there are.
 2. **Read** `metaAndAssetCtxs` for price, funding, open interest and volume, and `l2Book` for spread and depth.
 3. **Work out**, showing the formula when it matters:
    - spread in bps = (best ask - best bid) ÷ mid × 10,000
@@ -48,7 +48,7 @@ Never answer from memory. A failed read is "not available", not zero.
 
 ## Stock, commodity and index perps
 
-- They trade while the underlying market is closed. `prevDayPx` is the perp's own price a day earlier, not an official close. Compare with a close only when you have one from a named source, with its date.
+- They trade all day, every day. On the weekend of 19 and 20 December 2026, `xyz:GOLD`, `xyz:TSLA` and `xyz:SP500` traded in every hour. `prevDayPx` is the perp's own price a day earlier, not an official close. Compare with a close only when you have one from a named source, with its date.
 - Show `markPx` against `oraclePx` together with volume. A gap on thin volume doesn't prove that either price is wrong.
 - Fees on builder-run exchanges can differ from the main one.
 

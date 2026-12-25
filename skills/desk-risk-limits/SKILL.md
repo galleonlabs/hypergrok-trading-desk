@@ -92,12 +92,14 @@ margin_needed     = notional / requested_leverage      (requested_leverage <= ma
 check             margin_needed + pending_margin <= free_margin x 0.8
                     (20% headroom; tighter if the user says so)
 check             isolated margin only: stop_fill > liq_est (long)   |   stop_fill < liq_est (short)
+                    for this ticket's stop and for every stop the position already has
                     m = 1 / (2 x tier max leverage)      (maintenance margin rate)
                     margin_unit = (margin_needed + open position's marginUsed - unrealizedPnl) / size_after
                     liq_est = (entry_after - margin_unit) / (1 - m)   (long)
                               (entry_after + margin_unit) / (1 + m)   (short)
-                    size_after and entry_after include any position already open in this market,
-                    at the size-weighted average entry
+                    size_after and entry_after include any same-side position already open in this
+                    market, at the size-weighted average entry; marginUsed is what it will be after
+                    any leverage change this ticket needs
 open_risk_after   = sum(stressed risk of open positions) + pending_risk + risk_usd
 check             open_risk_after <= equity x max_total_open_risk
 check             open_risk_after <= equity x 6%       (desk ceiling, section 0)
@@ -151,7 +153,7 @@ Timestamp everything. Save a copy under `/workspace/trading-desk/briefs/YYYY-MM-
 ## 4. When the desk hits a limit
 
 - Daily loss stop hit: post it once on the floor, set `status: no-new-risk` in `desk.md`, and REJECT new proposals with that gate until the user resets in writing. Exits and protection are still allowed.
-- Unprotected position discovered: alert the user, the Desk Lead and the Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes out under that standing approval, though the app may still ask them. Either way the alert carries the exposure and the distance to liquidation, and if no stop is confirmed resting for the full position when the deadline in `desk.md` passes, the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
+- Unprotected position discovered: alert the user, the Desk Lead and the Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes out under that standing approval, though the app may still ask them. Either way the alert carries the exposure and the distance to liquidation, and if no stop is confirmed resting for the full position, ahead of `liquidationPx`, when the deadline in `desk.md` passes, the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
 - Limits file missing or unversioned: the desk is a research desk until it exists.
 - Mandate daily loss stop hit: suspend the mandate for the rest of the UTC day (section 5) and alert the user. New sends need approval by id until 00:00 UTC.
 

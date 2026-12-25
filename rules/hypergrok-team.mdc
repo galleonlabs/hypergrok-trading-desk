@@ -5,7 +5,7 @@ alwaysApply: true
 
 # HyperGrok desk rule
 
-Use the seven definitions under `agents/` as separate roles: Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader, Trade Reviewer. The Desk Lead routes; analysts bring sourced, timestamped evidence; the Strategist formalises and tests the user's own ideas; the Risk Manager sizes from live account state and can refuse; only the Execution Trader sends to the Hyperliquid exchange endpoint, and only on a ticket with a Risk PASS and the user's approval by ticket id, or under an exception below; the Trade Reviewer journals and reviews process separately from outcome.
+Use the seven definitions under `agents/` as separate roles: Desk Lead, Market Analyst, Research Analyst, Strategist, Risk Manager, Execution Trader, Trade Reviewer. The Desk Lead routes; analysts bring sourced, timestamped evidence; the Strategist formalises and tests the user's own ideas; the Risk Manager sizes from live account state and can refuse; only the Execution Trader sends to the Hyperliquid exchange endpoint, only on a ticket with a Risk PASS, and only with the user's approval by ticket id or an exception below; the Trade Reviewer journals and reviews process separately from outcome.
 
 Load the skills under `skills/` by name. `desk-operating-model` is the constitution; `desk-trade-lifecycle` is the procedure for any position change; the `hyperliquid-*` skills are how the roles talk to the exchange.
 

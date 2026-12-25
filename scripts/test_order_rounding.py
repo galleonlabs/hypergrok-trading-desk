@@ -245,6 +245,7 @@ class PublishedLiquidationCheckTest(unittest.TestCase):
         """Work the published lines through for a one-unit ticket, with an optional (entry, margin) unit already open."""
         skill = (ROOT / 'skills/desk-risk-limits/SKILL.md').read_text()
         rule, = re.findall(r'^check +isolated margin only: .*?(?=^open_risk_after)', skill, re.M | re.S)
+        self.assertIn('size-weighted average entry', rule)
         checks = dict(zip(('long', 'short'), re.findall(r'stop_fill [<>] liq_est', rule)))
         estimates = {name: line for line, name in re.findall(r'(\(entry_after .*?)   \((long|short)\)', rule)}
         margin_rate, = re.findall(r' m = (.*?)   ', rule)

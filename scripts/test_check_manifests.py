@@ -22,8 +22,11 @@ VALIDATOR = os.path.join(ROOT, "scripts", "check_manifests.py")
 
 def run(root):
     with redirect_stdout(io.StringIO()) as output:
-        code = check_manifests.main(root)
-    return code, output.getvalue()
+        try:
+            code = check_manifests.main(root)
+        except SystemExit as stop:  # uncaught, sys.exit(0) in the validator would end this test as a pass
+            code = stop.code
+    return code or 0, output.getvalue()
 
 
 def edit(root, rel, mutate):

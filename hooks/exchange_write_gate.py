@@ -406,6 +406,8 @@ def directory_roots(command, cwd):
         current = path
         if path not in roots:
             roots.append(path)
+        if len(roots) > MAX_SCRIPTS:
+            raise Unscanned(f"{len(roots)} folders")
     return roots
 
 
@@ -445,7 +447,8 @@ def join_quotes(command):
             return match.group(0)
         joined = WORD_PART_RE.sub(lambda part: part.group(1) or part.group(2) or part.group(3) or "", word)
         if WORD_PART_RE.fullmatch(word):  # one quoted string, perhaps a command of its own: bash -c "..."
-            joined = join_quotes(re.sub(r"""\\(["'$\\])""", r"\1", joined))
+            inner = re.sub(r"""\\(["'$\\])""", r"\1", joined)
+            joined = join_quotes(inner) if re.search(r"\s", inner) else joined
         return f'{prefix}"{joined}"'
 
     return WORD_RE.sub(join, command)

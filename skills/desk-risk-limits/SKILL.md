@@ -143,8 +143,8 @@ From `clearinghouseState`, `openOrders`/`frontendOpenOrders`, `metaAndAssetCtxs`
 
 - equity, free margin, `crossMaintenanceMarginUsed`, margin ratio (`crossMaintenanceMarginUsed / crossMarginSummary.accountValue`, or the unified formula in `hyperliquid-account`), and the distance from mark to `liquidationPx` per position in percent
 - positions: coin, side, size, entry, mark, unrealised PnL, leverage and mode, margin used
-- open risk to stop per position, pending risk and margin by ticket, and the combined risk versus limits
-- protection: for each position, are reduce-only stops resting on the exchange (trigger orders, `reduceOnly: true`, correct side, `oid` not listed in another open order's `children`, and either sizes that add up to at least the position or a position-tied stop with `sz: 0.0` and `isPositionTpsl: true`, which closes the whole position)? If not: **unprotected**, flagged as an incident to the Desk Lead
+- open risk to stop per position (with several stops, each one's size at its own distance), pending risk and margin by ticket, and the combined risk versus limits
+- protection: for each position, are reduce-only stops resting on the exchange (trigger orders, `reduceOnly: true`, triggering below mark for a long or above it for a short, and before `liquidationPx`, not a take-profit or trailing stop, `oid` not listed in another open order's `children`, and either sizes that add up to at least the position or a position-tied stop with `sz: 0.0` and `isPositionTpsl: true`, which closes the whole position)? If not: **unprotected**, flagged as an incident to the Desk Lead
 - open orders that no longer belong to a position (orphans)
 - day PnL versus the daily loss stop
 - funding paid so far today from `userFunding` when relevant

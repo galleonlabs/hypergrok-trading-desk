@@ -228,7 +228,8 @@ class ExchangeWriteGateTest(unittest.TestCase):
                             f'DESK_FIXTURE="{desk}"; python3 "$DESK_FIXTURE"/tickets/send.py',
                             'DESK_FIXTURE="$HYPERGROK_DESK_ROOT"/tickets && python3 "$DESK_FIXTURE"/send.py',
                             """bash -lc 'cd "$HYPERGROK_DESK_ROOT"/tickets && python3 send.py'""",
-                            'bash -c "python3 \\"$HYPERGROK_DESK_ROOT\\"/tickets/send.py"'):
+                            'bash -c "python3 \\"$HYPERGROK_DESK_ROOT\\"/tickets/send.py"',
+                            'bash -c "cd \\"$HYPERGROK_DESK_ROOT\\" && python3 tickets/send.py"'):
                 with self.subTest(command=command):
                     self.assertAsks(bash(command))
             for command in ('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"', 'python "${env:HYPERGROK_DESK_ROOT}\\tickets\\send.py"',
@@ -254,6 +255,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
         doubling = "V0=aaaaaaaa; " + "".join(f"V{n + 1}=$V{n}$V{n}; " for n in range(22))
         self.assertAsks(bash(doubling + "exchange.order(1)"))
         self.assertAsks(bash(doubling + "python3 $V22"))
+        self.assertAsks(bash('V0="cd a && "; ' + "".join(f'V{n + 1}="$V{n}$V{n}"; ' for n in range(14)) + "$V14 python3 send.py"))
         self.assertLess(time.monotonic() - started, 5)
         with patch.dict(os.environ, {"DESK_FIXTURE": "C:\\Users\\me"}):
             self.assertEqual(gate.fill_variables("python $DESK_FIXTURE/send.py"), "python C:/Users/me/send.py")

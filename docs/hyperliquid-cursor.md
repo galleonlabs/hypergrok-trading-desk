@@ -34,7 +34,7 @@ It reads Hyperliquid's public `/info` endpoint only: price, funding, open intere
 
 ## When you want to trade
 
-Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. A [standing mandate](STANDING_MANDATE.md) is not honoured in the app: HyperGrok ships no check here that reads one, so every send keeps approval by ticket id.
+Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. A [standing mandate](STANDING_MANDATE.md) is not honoured in the app: HyperGrok ships no check here that reads one, so no send runs on one.
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
 

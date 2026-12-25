@@ -93,8 +93,11 @@ check             margin_needed + pending_margin <= free_margin x 0.8
                     (20% headroom; tighter if the user says so)
 check             isolated margin only: stop_fill > liq_est (long)   |   stop_fill < liq_est (short)
                     m = 1 / (2 x tier max leverage)      (maintenance margin rate)
-                    liq_est = entry - (entry / requested_leverage - entry x m) / (1 - m)   (long)
-                              entry + (entry / requested_leverage - entry x m) / (1 + m)   (short)
+                    margin_unit = (margin_needed + open position's marginUsed - unrealizedPnl) / size_after
+                    liq_est = (entry_after - margin_unit) / (1 - m)   (long)
+                              (entry_after + margin_unit) / (1 + m)   (short)
+                    size_after and entry_after include any position already open in this market,
+                    at the size-weighted average entry
 open_risk_after   = sum(stressed risk of open positions) + pending_risk + risk_usd
 check             open_risk_after <= equity x max_total_open_risk
 check             open_risk_after <= equity x 6%       (desk ceiling, section 0)
@@ -125,7 +128,7 @@ Example: equity $10,000 and a 2% total-risk limit allow $200. Positions risk $40
 
 Max leverage on Hyperliquid is per market and **tiered by position notional**: the headline max applies only up to the first tier's notional; larger positions get lower max leverage. Read the market's margin table from `meta` (`marginTables`, matched via the asset's `marginTableId`) and use the tier that the post-trade notional lands in. A size that fits at the headline leverage may not fit at the tier it actually lands in. Say which tier applied.
 
-For isolated-margin positions the position's own margin, not account free margin, is what stands between the position and liquidation, and a stop beyond the liquidation price never fires. A long at 10x on a market whose maximum is 10x is liquidated about 5.3% below entry. When `liq_est` fails the ticket, the fix is lower leverage or a closer stop, and the user chooses. Once the position exists, compare its `liquidationPx` with the stop; if liquidation comes first, treat the position as unprotected.
+For isolated-margin positions the position's own margin, not account free margin, is what stands between the position and liquidation, and a stop beyond the liquidation price never fires. A long at 10x on a market whose maximum is 10x is liquidated about 5.3% below entry. When this check fails the ticket, the fix is lower leverage or a closer stop, and the user chooses. In a higher margin tier the estimate is cautious, because it leaves out that tier's maintenance deduction. Once the position exists, compare its `liquidationPx` with the stop. If liquidation comes first, alert the user and run the unprotected position deadline; a closer stop is a new price, so it needs approval by id.
 
 ### 2.4 Output
 
@@ -148,7 +151,7 @@ Timestamp everything. Save a copy under `/workspace/trading-desk/briefs/YYYY-MM-
 ## 4. When the desk hits a limit
 
 - Daily loss stop hit: post it once on the floor, set `status: no-new-risk` in `desk.md`, and REJECT new proposals with that gate until the user resets in writing. Exits and protection are still allowed.
-- Unprotected position discovered: alert the Desk Lead and Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes out under that standing approval, though the app may still ask them. Either way the alert carries the exposure and the distance to liquidation, and if no stop is confirmed resting when the deadline in `desk.md` passes, the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
+- Unprotected position discovered: alert the user, the Desk Lead and the Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes out under that standing approval, though the app may still ask them. Either way the alert carries the exposure and the distance to liquidation, and if no stop is confirmed resting for the full position when the deadline in `desk.md` passes, the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
 - Limits file missing or unversioned: the desk is a research desk until it exists.
 - Mandate daily loss stop hit: suspend the mandate for the rest of the UTC day (section 5) and alert the user. New sends need approval by id until 00:00 UTC.
 

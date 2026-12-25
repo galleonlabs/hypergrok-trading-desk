@@ -11,7 +11,7 @@ metadata:
 
 # Hyperliquid orders
 
-Everything here ends in a signed request to `/exchange`. On this desk only the Execution Trader runs it, only on a ticket with a Risk PASS and the user's approval by id, or a passing check against a valid [standing mandate](../../docs/STANDING_MANDATE.md) where the runtime honours one, and only once per approval or check (`desk-execution-protocol`). Reads used for reconciliation are in `hyperliquid-account`.
+Everything here ends in a signed request to `/exchange`. On this desk only the Execution Trader runs it, only on a ticket with a Risk PASS and the user's approval by id, a standing approval in `desk.md` that covers it, or a passing check against a valid [standing mandate](../../docs/STANDING_MANDATE.md) where the runtime honours one, and only once per approval or check (`desk-execution-protocol`). Reads used for reconciliation are in `hyperliquid-account`.
 
 ## Concepts you must get right
 

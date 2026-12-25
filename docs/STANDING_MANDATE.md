@@ -61,7 +61,7 @@ For mainnet, write `mainnet` both in `network` and in the acknowledgement senten
 
 The limits are your own. Without a mandate, the desk ceilings in `desk-risk-limits` section 0 stay the defaults: 2% per trade, 6% total open risk, 20x and a -10% daily loss stop. A mandate may set values above them. The validator marks any value above a default but does not reject it. The default ceilings still cap `risk-limits.md` and every ticket you approve by id.
 
-For a ticket placed under the mandate, these fields replace the matching settings in `risk-limits.md`: per-trade risk, total open risk, leverage, daily loss stop and allowed markets. Its other settings still apply: position count, correlated clusters, slippage tolerance, mandatory stops and the unprotected-position deadline.
+For a ticket placed under the mandate, these fields replace the matching settings in `risk-limits.md`: per-trade risk, total open risk, leverage, daily loss stop and allowed markets. Its other settings still apply: position count, correlated clusters, slippage tolerance and mandatory stops. So does the unprotected-position deadline in `desk.md`.
 
 ## What a mandate does not relax
 

@@ -58,7 +58,7 @@ Compute:
 | Funding | sum of funding payments over the window, USD |
 | Net result | realised PnL after fees and funding, in USD and in R (R from the ticket) |
 | Protection | was a reduce-only stop resting on the exchange for the entire life of the position? gaps in minutes |
-| Lifecycle | each stage present, in order, with timestamps; approval by id or a passing mandate check; single send; reconciled |
+| Lifecycle | each stage present, in order, with timestamps; approval by id, a passing mandate check or a standing approval that covers it; single send; reconciled |
 | Holding time | fill to flat |
 
 Grade:

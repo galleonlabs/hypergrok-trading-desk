@@ -105,7 +105,7 @@ Never run the orphan sweep on the assumption that a close was total. Confirm it 
 
 ## Protection check (read)
 
-A position is protected when a **reduce-only trigger order** on the opposite side is resting on the exchange, either sized at least to the position or position-tied (`sz: "0.0"`, `isPositionTpsl: true`, meaning "the whole position"). A stop attached to an entry that is still resting does not count. `frontendOpenOrders` lists it like a live stop, but Hyperliquid places it only when the entry fills in full, or is part-filled and then cancelled for insufficient margin. Leave out every `oid` that appears in another open order's `children`:
+A position is protected when a **reduce-only trigger order** on the opposite side is resting on the exchange, either sized at least to the position or position-tied (`sz: "0.0"`, `isPositionTpsl: true`, meaning "the whole position"). A stop attached to an entry that is still resting does not count. `frontendOpenOrders` lists it like a live stop, but Hyperliquid places it only when the entry fills in full, or is part-filled and then cancelled for insufficient margin. Leave out every `oid` that appears in another open order's `children`. For a HIP-3 position add its dex to the body (`\"dex\":\"xyz\"`), or its stop looks missing:
 
 ```bash
 curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"frontendOpenOrders\",\"user\":\"$ADDR\"}" \

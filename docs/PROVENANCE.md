@@ -133,7 +133,7 @@ Public mainnet reads: three unnamed API wallets were missing from `extraAgents` 
 
 The [info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint) documents `userAuthState`, and the exchange endpoint puts the cancel `f` flag on the action. The TypeScript SDK describes `claimRewards` as claiming referral rewards, and the [builder codes page](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/builder-codes) says builder fees use the same claim.
 
-The isolated liquidation estimate follows the exchange's [liquidation price formula](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations). With the margin and price at the time of the read, it matched `liquidationPx` on all 82 isolated positions of one public account on `xyz`, 38 long and 44 short, to within one part in 10^11. A plain `frontendOpenOrders` read of that account returned 1,273 orders and none on `xyz`; the same read with `"dex":"xyz"` returned 747.
+The isolated liquidation estimate follows the exchange's [liquidation price formula](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations). Worked from `entryPx`, `marginUsed` and `unrealizedPnl`, it matched `liquidationPx` on all 82 isolated positions of one public account on `xyz`, 38 long and 44 short, to within 0.002%. Every one was in a market with a single margin tier, so the higher-tier deduction was not tested. A plain `frontendOpenOrders` read of that account returned 1,273 orders and none on `xyz`; the same read with `"dex":"xyz"` returned 747.
 
 The write gate's encoding fault was reproduced on macOS with the Windows encodings cp1252 and cp932 set, not on Windows.
 

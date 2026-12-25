@@ -66,7 +66,7 @@ ADDR = os.environ.get("HYPERLIQUID_ACCOUNT_ADDRESS")
 LOG = open("/workspace/trading-desk/watch/ws.log", "a")
 
 def on_msg(msg):
-    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "net": NETWORK, "account": ADDR, "channel": msg.get("channel"), "data": msg.get("data")})
+    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "api": BASE, "account": ADDR, "channel": msg.get("channel"), "data": msg.get("data")})
     LOG.write(line + "\n"); LOG.flush()
     if msg.get("channel") == "userFills" and not msg["data"].get("isSnapshot"):
         for f in msg["data"]["fills"]:
@@ -94,7 +94,7 @@ nohup python3 /workspace/trading-desk/watch/ws_watch.py >> /workspace/trading-de
 echo $! > /workspace/trading-desk/watch/ws_watch.pid
 ```
 
-Heartbeat check for a routine: `tail -1 /workspace/trading-desk/watch/ws.log` should be recent, and its `net` and `account` should match `desk.md`. Without its settings this script watches testnet, and `"account": null` means it sends no fill or order alerts; a background shell may not load the file that sets them. If either is wrong, the pid is gone or the log exceeds the watch's staleness bound, mark the watch unavailable, fix the settings, restart it and complete the recovery below. A new PID or subscription acknowledgement does not prove that missed account activity has been recovered.
+Heartbeat check for a routine: `tail -1 /workspace/trading-desk/watch/ws.log` should be recent, its `api` should be the desk's network (`https://api.hyperliquid.xyz` is mainnet) and its `account` the one in `desk.md`. Without its settings this script watches testnet, and `"account": null` means it sends no fill or order alerts; a background shell may not load the file that sets them. If either is wrong, the pid is gone or the log exceeds the watch's staleness bound, mark the watch unavailable, fix the settings, restart it and complete the recovery below. A new PID or subscription acknowledgement does not prove that missed account activity has been recovered.
 
 ## TypeScript (`@nktkas/hyperliquid`)
 
@@ -104,6 +104,7 @@ const isTestnet = (process.env.HYPERLIQUID_NETWORK ?? "testnet") !== "mainnet";
 const transport = new WebSocketTransport({ isTestnet });     // auto-reconnect and re-subscribe by default
 const subs = new SubscriptionClient({ transport });
 const user = process.env.HYPERLIQUID_ACCOUNT_ADDRESS as `0x${string}`;
+console.log("watching", isTestnet ? "testnet" : "mainnet", user);
 
 await subs.activeAssetCtx({ coin: "ETH" }, (d) => console.log("mark", d.ctx.markPx));
 await subs.bbo({ coin: "ETH" }, (d) => console.log("bbo", d.bbo[0], d.bbo[1]));

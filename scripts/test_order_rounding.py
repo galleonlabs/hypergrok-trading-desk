@@ -174,9 +174,9 @@ class PublishedSendsTest(unittest.TestCase):
         for line in clients:
             self.assertIn('timeout=15)', line)
 
-    def test_the_watch_log_names_its_network_and_account(self):
+    def test_the_watch_log_names_its_endpoint_and_account(self):
         watch, = [block for block in python_blocks('websocket') if 'def on_msg' in block]
-        for environ, expected in (({}, ('testnet', None)),
+        for environ, expected in (({}, ('testnet', None)), ({'HYPERLIQUID_NETWORK': 'Mainnet'}, ('testnet', None)),
                                   ({'HYPERLIQUID_NETWORK': 'mainnet', 'HYPERLIQUID_ACCOUNT_ADDRESS': '0xabc'}, ('mainnet', '0xabc'))):
             log = StringIO()
             scope = {'open': lambda *_: log}
@@ -184,7 +184,7 @@ class PublishedSendsTest(unittest.TestCase):
                 run_published(watch.split('info = Info(')[0], scope)
             scope['on_msg']({'channel': 'bbo', 'data': {}})
             line = json.loads(log.getvalue())
-            self.assertEqual((line['net'], line['account']), expected)
+            self.assertEqual((line['api'], line['account']), expected)
 
     def test_the_market_style_order_is_immediate_and_bounded(self):
         (payload,), _, _ = run_published(self.block('slippage', '"Ioc"', 'reduce_only=False'), published_header())
@@ -240,16 +240,35 @@ class PublishedSendsTest(unittest.TestCase):
                 self.assertTrue(run_published(reader, {'res': reply})[1].startswith(expected))
 
 
-class PublishedLiquidationEstimateTest(unittest.TestCase):
-    def test_estimate_matches_the_exchange(self):
-        """Expected prices follow Hyperliquid's formula, which matched 82 live isolated positions on 2026-12-25."""
+class PublishedLiquidationCheckTest(unittest.TestCase):
+    def passes(self, side, entry, stop_fill, leverage, tier_max, held=None):
+        """Work the published lines through for a one-unit ticket, with an optional (entry, margin) unit already open."""
         skill = (ROOT / 'skills/desk-risk-limits/SKILL.md').read_text()
-        margin_rate, = re.findall(r'^ +m = (.*?)   ', skill, re.M)
-        long, short = re.search(r'liq_est = (.*?)   \(long\)\n +(.*?)   \(short\)', skill).groups()
-        for leverage, tier_max, expected in ((10, 10, (94.7368, 104.7619)), (20, 25, (96.9388, 102.9412)), (3, 10, (70.1754, 126.9841))):
-            scope = {'entry': 100, 'requested_leverage': leverage, 'tier_max_leverage': tier_max}
-            scope['m'] = eval(margin_rate.replace(' x ', ' * ').replace('tier max leverage', 'tier_max_leverage'), scope)
-            self.assertEqual(tuple(round(eval(side.replace(' x ', ' * '), scope), 4) for side in (long, short)), expected)
+        rule, = re.findall(r'^check +isolated margin only: .*?(?=^open_risk_after)', skill, re.M | re.S)
+        checks = dict(zip(('long', 'short'), re.findall(r'stop_fill [<>] liq_est', rule)))
+        estimates = {name: line for line, name in re.findall(r'(\(entry_after .*?)   \((long|short)\)', rule)}
+        margin_rate, = re.findall(r' m = (.*?)   ', rule)
+        margin_unit, = re.findall(r' margin_unit = (.*?)\n', rule)
+        held_entry, held_margin = held or (0, 0)
+        scope = {'size_after': 2 if held else 1, 'entry_after': (entry + held_entry) / (2 if held else 1),
+                 'margin_needed': entry / leverage, 'marginUsed': held_margin + 7, 'unrealizedPnl': 7,
+                 'tier_max_leverage': tier_max, 'stop_fill': stop_fill}
+        def work(text):
+            return eval(text.replace(' x ', ' * ').replace('tier max leverage', 'tier_max_leverage').replace("open position's ", ''), scope)
+        if not held:
+            scope['marginUsed'] = scope['unrealizedPnl'] = 0
+        scope['m'], scope['margin_unit'] = work(margin_rate), work(margin_unit)
+        scope['liq_est'] = work(estimates[side])
+        return work(checks[side])
+
+    def test_a_stop_beyond_liquidation_fails(self):
+        """Liquidation prices follow Hyperliquid's formula, which matched 82 live isolated positions on 2026-12-25."""
+        for side, entry, leverage, tier_max, held, liquidation in (
+                ('long', 100, 10, 10, None, 94.7368), ('short', 100, 10, 10, None, 104.7619), ('long', 100, 20, 25, None, 96.9388),
+                ('long', 95.5, 10, 10, (100, 10), 92.6053), ('long', 100, 10, 10, (90, 9), 90)):
+            inside, beyond = (0.01, -0.01) if side == 'long' else (-0.01, 0.01)
+            self.assertTrue(self.passes(side, entry, liquidation + inside, leverage, tier_max, held))
+            self.assertFalse(self.passes(side, entry, liquidation + beyond, leverage, tier_max, held))
 
 
 @unittest.skipUnless(shutil.which('jq') or os.environ.get('CI'), 'jq is not installed')

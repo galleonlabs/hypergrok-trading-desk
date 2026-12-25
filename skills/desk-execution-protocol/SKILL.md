@@ -15,7 +15,7 @@ Every request to Hyperliquid's `/exchange` endpoint goes through this procedure,
 ## Inputs
 
 - The proposal file `/workspace/trading-desk/proposals/<id>.md` with a Risk Manager PASS and exact ticket fields.
-- The user's approval line, by id, in chat, after the ticket was shown, inside the ticket's expiry; or, for an order under a valid standing mandate in Claude Code, the ticket's `authority:` and `mandate check:` lines ([Standing mandate](../../docs/STANDING_MANDATE.md)); or a standing approval in `desk.md`, for the two reduce-risk actions it may cover (`desk-risk-limits` section 0).
+- The user's approval line, by id, in chat, after the ticket was shown, inside the ticket's expiry; or, for an order under a valid standing mandate in Claude Code, the ticket's `authority:` and `mandate check:` lines ([Standing mandate](../../docs/STANDING_MANDATE.md)); or a standing approval the user gave in `desk.md`, for exactly what they granted (`desk-risk-limits` section 0 sets the most it can cover).
 - The desk computer configured per `hyperliquid-setup`: `HYPERLIQUID_NETWORK`, `HYPERLIQUID_ACCOUNT_ADDRESS`, and the API wallet key available to scripts from the environment (never printed).
 
 ## Pre-send checklist
@@ -85,7 +85,7 @@ Any action type the desk has not performed before (first TP/SL bracket, first mo
 
 ## Never
 
-- Never send without a PASS and approval by id for this exact ticket, a passing mandate check, or a standing approval in `desk.md` that covers the action.
+- Never send without a PASS. Never send with a PASS alone: it also needs approval by id for this exact ticket, a passing mandate check, or a standing approval in `desk.md` that covers the action.
 - Never send from a main-wallet key or with a key pasted in chat.
 - Never sign a guided procedure: no withdrawal, deposit, bridge, transfer, token send, vault, staking or lending move, abstraction change, or agent or builder approval, whatever key could sign it.
 - Never resend on an unknown result while the original could still arrive; only an expired original and a fresh approval by id permit a replacement. Never cancel-all as a reflex.

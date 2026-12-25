@@ -39,7 +39,7 @@ hl "{\"type\":\"clearinghouseState\",\"user\":\"$ADDR\"}" | jq '{
               liquidationPx, marginUsed, leverage, maxLeverage, cumFunding: .cumFunding.sinceOpen}]}'
 ```
 
-**HIP-3 dexs are separate.** Without `dex`, `clearinghouseState`, `openOrders` and `frontendOpenOrders` answer for the main dex only, and nothing says that positions and stops elsewhere are missing. Repeat all three for each HIP-3 dex the account uses, with `"dex":"xyz"` in the body or `dex="xyz"` in the Python calls. `python3 scripts/account_read.py --address "$ADDR"` (add `--testnet` there) lists the positions on every dex, so it shows which ones to read; it does not list orders.
+**HIP-3 dexs are separate.** Without `dex`, `clearinghouseState`, `openOrders` and `frontendOpenOrders` answer for the main dex only, and nothing says that positions and stops elsewhere are missing. Repeat all three for each HIP-3 dex the account uses, with `"dex":"xyz"` in the body or `dex="xyz"` in the Python calls. `python3 scripts/account_read.py --address "$ADDR"` (add `--testnet` there) lists the positions on every dex but not the orders, so also read the dex of every allowed market and open ticket.
 
 Python: `info.user_state(ADDR)`. `szi` is signed size; `leverage` is `{type: cross|isolated, value, rawUsd?}`; `crossMarginSummary` mirrors `marginSummary` for the cross portion. Margin ratio for a book check: `crossMaintenanceMarginUsed / crossMarginSummary.accountValue` (`marginSummary` also counts isolated margin).
 

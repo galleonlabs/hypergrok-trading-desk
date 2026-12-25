@@ -9,8 +9,12 @@
 + Confirm a revoked API wallet by reads, never by a test send. The readiness check needs a named API wallet, as the pre-send checklists do, because an unnamed one has no visible expiry; if yours is unnamed, replace it while you have no position.
 + Do not modify an entry that has an attached stop. Confirm a leverage change from `activeAssetData`, which also answers on a flat market. Journal files use the UTC date, which is the one the mandate validator reads.
 + A standing mandate's leverage limit also replaces the 20x in the sizing formula, as the mandate guide says. The tier maximum still applies.
++ An unprotected position always alerts you and starts the deadline in `desk.md`, even when you pre-approved the stop. The app can still ask before that send, and the desk used to skip the deadline while the question waited. The Execution Trader's own rules now allow the pre-approved stop and orphan clean-up that `desk-risk-limits` already described.
++ Book checks, sizing reads and position watches repeat their reads for each HIP-3 dex the account uses. A plain read answers for the main dex only and does not say that anything is missing.
++ An isolated-margin ticket is rejected when its stop lies beyond the estimated liquidation price, because that stop would never fire. The stop slippage used for sizing is at least 10 bps of entry, as `stop_cost.py` already assumed.
++ The WebSocket example writes its network and account on every log line, so a watch that lost its settings no longer looks healthy.
 + Name what HIP-3 markets need in the SDK clients and reads, mark examples that hold several sends as one ticket each, give every example its own recorded client order id, and correct `claimRewards`, `userAuthState` and the cancel `f` flag.
-+ The order checks run every published Python send against stand-ins: network choice, deadline, client order ids, reduce-only and bound direction. They also run the reply reader and the day PnL command.
++ The order checks run every published Python send against stand-ins: network choice, deadline, client order ids, reduce-only and bound direction. They also run the reply reader, the day PnL command, the liquidation estimate and the watch's log line.
 + Skills: `hyperliquid-orders` 1.2.3, `hyperliquid-positions` 1.2.4, `hyperliquid-advanced` 1.2.2, `hyperliquid-account` 1.0.5, `hyperliquid-setup` 1.0.7, `hyperliquid-api-reference` 1.1.2, `hyperliquid-websocket` 1.1.2, `hyperliquid-market-data` 1.4.2, `desk-execution-protocol` 1.3.2, `desk-risk-limits` 1.2.3, `desk-incident-response` 1.2.4, `desk-monitoring` 1.2.2, `desk-post-trade-review` 1.1.3, `desk-operating-model` 1.3.2, `hypergrok-bootstrap` 1.0.22.
 
 ## 1.11.1 - 2026-12-20

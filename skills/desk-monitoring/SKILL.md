@@ -64,8 +64,8 @@ Common watch conditions:
 | Price crosses a level | `bbo` or `activeAssetCtx`; the `allMids` and `l2Book` streams can lag by 10 seconds or more (`hyperliquid-websocket`) | user, Desk Lead |
 | Funding flips sign or exceeds a threshold | `metaAndAssetCtxs` `funding` / `predictedFundings` | user, Desk Lead |
 | Order filled or cancelled | `orderUpdates`, `userFills` | Execution Trader, Trade Reviewer |
-| Margin ratio above X or liquidation distance below Y | `clearinghouseState` | user, Risk Manager, Desk Lead |
-| Position without a resting stop | `clearinghouseState` + `frontendOpenOrders`, leaving out stops still waiting on an unfilled entry | Risk Manager, Desk Lead (incident) |
+| Margin ratio above X or liquidation distance below Y | `clearinghouseState`, on every dex the account uses | user, Risk Manager, Desk Lead |
+| Position without a resting stop | `clearinghouseState` + `frontendOpenOrders`, each on every dex the account uses (`hyperliquid-account`), leaving out stops still waiting on an unfilled entry | Risk Manager, Desk Lead (incident) |
 | Daily loss stop approached (80%) or hit | day PnL since 00:00 UTC (`hyperliquid-account`) | user, Risk Manager |
 | Exchange unreachable for more than N minutes | any `/info` call failing | Desk Lead |
 

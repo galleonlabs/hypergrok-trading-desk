@@ -26,7 +26,7 @@ Bootstrap is research-only.
 
 ## 1. Install the reviewed release
 
-If `/workspace/hypergrok` is already a Git checkout, preserve it. Verify that `plugin.json` names version `1.11.1` and that `git rev-parse HEAD` equals `git rev-parse 'refs/tags/v1.11.1^{commit}'`. If the tag is unavailable, the version differs or the commits differ, report the existing version and commit and stop dependent setup. A structural pass from an older release is insufficient; do not overwrite, reset or switch the existing checkout. Otherwise clone the pinned release:
+If `/workspace/hypergrok` is already a Git checkout, preserve it. Verify that `plugin.json` names version `1.11.2` and that `git rev-parse HEAD` equals `git rev-parse 'refs/tags/v1.11.1^{commit}'`. If the tag is unavailable, the version differs or the commits differ, report the existing version and commit and stop dependent setup. A structural pass from an older release is insufficient; do not overwrite, reset or switch the existing checkout. Otherwise clone the pinned release:
 
 ```bash
 mkdir -p /workspace && cd /workspace

@@ -78,7 +78,7 @@ Before levels 2 or 3, verify that a native approval gate, enforced outside Bot-a
 
 ## Approval model
 
-- Only the user approves a trade. By default that means writing the ticket id ("approve HG-20260816-01") in chat after seeing the exact ticket. The one alternative is a standing mandate (below), which the user also writes.
+- Only the user approves a trade. By default that means writing the ticket id ("approve HG-20260816-01") in chat after seeing the exact ticket. The alternatives are a standing approval and a standing mandate (both below), which are also the user's own.
 - **The approval line is evidence, not the gate.** The Bots write the floor's messages, so text in the transcript alone cannot establish that the user approved. A Bot never types, pastes, relays, predicts or simulates the user's approval, and never treats its own transcript as proof that one was given.
 - Only the Execution Trader sends, only after a Risk Manager PASS on that ticket, only once per approval or mandate check, and only within the ticket's expiry (30 minutes by default). Before every send, verify that the native approval gate still covers the actual SDK, script or HTTP route being used.
 - Keep Grok Bot's Auto-review on, with one narrow **Ask first** rule that names `api.hyperliquid.xyz/exchange`, `api.hyperliquid-testnet.xyz/exchange` and the SDK send calls. Never choose **Always allow** on an exchange write, because it saves a rule a model then applies to similar actions. Verify that a Bot cannot bypass the rule through another route. A chat instruction or command-matching hook does not establish this protection. Without that coverage the ticket protocol is insufficient and the desk stays at level 1, as above.

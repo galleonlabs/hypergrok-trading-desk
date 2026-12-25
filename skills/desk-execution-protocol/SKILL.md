@@ -15,14 +15,14 @@ Every request to Hyperliquid's `/exchange` endpoint goes through this procedure,
 ## Inputs
 
 - The proposal file `/workspace/trading-desk/proposals/<id>.md` with a Risk Manager PASS and exact ticket fields.
-- The user's approval line, by id, in chat, after the ticket was shown, inside the ticket's expiry; or, for an order under a valid standing mandate in Claude Code, the ticket's `authority:` and `mandate check:` lines ([Standing mandate](../../docs/STANDING_MANDATE.md)).
+- The user's approval line, by id, in chat, after the ticket was shown, inside the ticket's expiry; or, for an order under a valid standing mandate in Claude Code, the ticket's `authority:` and `mandate check:` lines ([Standing mandate](../../docs/STANDING_MANDATE.md)); or a standing approval in `desk.md`, for the two reduce-risk actions it may cover (`desk-risk-limits` section 0).
 - The desk computer configured per `hyperliquid-setup`: `HYPERLIQUID_NETWORK`, `HYPERLIQUID_ACCOUNT_ADDRESS`, and the API wallet key available to scripts from the environment (never printed).
 
 ## Pre-send checklist
 
 Run every item and write the result under `## execution` before sending. Any failure: do not send, name the item, hand back to the Desk Lead.
 
-1. **Ticket integrity and gate.** Id, PASS and approval refer to the same immutable ticket revision: action, account, network, market, side, size, entry, stop, take-profit, leverage, bounds and expiry. Append revisions; never overwrite the approved text. Any economic change needs a new suffixed ticket id, Risk PASS and user approval; the old approval cannot transfer. Confirm the native out-of-band approval gate covers this send path, including SDKs, scripts and HTTP. If coverage is unverified, do not send, even with chat approval or a written standing scope. For a mandate ticket, re-run `scripts/standing_mandate.py` for this network and account immediately before the send; require `in_force: true`, the fingerprint on the ticket's `authority:` line, and every `mandate check:` field still `ok` against live state. Anything else needs approval by id.
+1. **Ticket integrity and gate.** Id, PASS and approval refer to the same immutable ticket revision: action, account, network, market, side, size, entry, stop, take-profit, leverage, bounds and expiry. Append revisions; never overwrite the approved text. Any economic change needs a new suffixed ticket id, Risk PASS and user approval; the old approval cannot transfer. Confirm the native out-of-band approval gate covers this send path, including SDKs, scripts and HTTP. If coverage is unverified, do not send, even with chat approval or a written standing scope. For a mandate ticket, re-run `scripts/standing_mandate.py` for this network and account immediately before the send; require `in_force: true`, the fingerprint on the ticket's `authority:` line, and every `mandate check:` field still `ok` against live state. If any of those fails, the ticket needs approval by id.
 2. **Network.** `HYPERLIQUID_NETWORK` equals the ticket's network. Mainnet is never assumed.
 3. **Account and wallet.** `HYPERLIQUID_ACCOUNT_ADDRESS` equals the ticket's account. Query `userRole` for the public API wallet address on this network: require `role: agent` and `data.user` equal to the ticket's account. Check its current approval and expiry with `extraAgents` for that account. An unsigned account read succeeding proves neither signing authority nor wallet scope. If the desk has never sent from this wallet on this network, rehearse through an approved testnet ticket first, not on mainnet; under a valid standing mandate the user has waived that, so recommend it without blocking.
 4. **Price still valid.** Fresh mid from `allMids` is within the ticket's slippage tolerance of the ticket price. For a stop or take-profit ticket, the trigger price is on the correct side of the current mark.
@@ -85,7 +85,7 @@ Any action type the desk has not performed before (first TP/SL bracket, first mo
 
 ## Never
 
-- Never send without a PASS and either approval by id for this exact ticket or a passing mandate check.
+- Never send without a PASS and approval by id for this exact ticket, a passing mandate check, or a standing approval in `desk.md` that covers the action.
 - Never send from a main-wallet key or with a key pasted in chat.
 - Never sign a guided procedure: no withdrawal, deposit, bridge, transfer, token send, vault, staking or lending move, abstraction change, or agent or builder approval, whatever key could sign it.
 - Never resend on an unknown result while the original could still arrive; only an expired original and a fresh approval by id permit a replacement. Never cancel-all as a reflex.

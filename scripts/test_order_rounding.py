@@ -174,6 +174,18 @@ class PublishedSendsTest(unittest.TestCase):
         for line in clients:
             self.assertIn('timeout=15)', line)
 
+    def test_the_watch_log_names_its_network_and_account(self):
+        watch, = [block for block in python_blocks('websocket') if 'def on_msg' in block]
+        for environ, expected in (({}, ('testnet', None)),
+                                  ({'HYPERLIQUID_NETWORK': 'mainnet', 'HYPERLIQUID_ACCOUNT_ADDRESS': '0xabc'}, ('mainnet', '0xabc'))):
+            log = StringIO()
+            scope = {'open': lambda *_: log}
+            with patch.dict('os.environ', environ, clear=True):
+                run_published(watch.split('info = Info(')[0], scope)
+            scope['on_msg']({'channel': 'bbo', 'data': {}})
+            line = json.loads(log.getvalue())
+            self.assertEqual((line['net'], line['account']), expected)
+
     def test_the_market_style_order_is_immediate_and_bounded(self):
         (payload,), _, _ = run_published(self.block('slippage', '"Ioc"', 'reduce_only=False'), published_header())
         _, is_buy, _, price, kind = payload['args']
@@ -226,6 +238,18 @@ class PublishedSendsTest(unittest.TestCase):
         ):
             with self.subTest(reply=reply):
                 self.assertTrue(run_published(reader, {'res': reply})[1].startswith(expected))
+
+
+class PublishedLiquidationEstimateTest(unittest.TestCase):
+    def test_estimate_matches_the_exchange(self):
+        """Expected prices follow Hyperliquid's formula, which matched 82 live isolated positions on 2026-12-25."""
+        skill = (ROOT / 'skills/desk-risk-limits/SKILL.md').read_text()
+        margin_rate, = re.findall(r'^ +m = (.*?)   ', skill, re.M)
+        long, short = re.search(r'liq_est = (.*?)   \(long\)\n +(.*?)   \(short\)', skill).groups()
+        for leverage, tier_max, expected in ((10, 10, (94.7368, 104.7619)), (20, 25, (96.9388, 102.9412)), (3, 10, (70.1754, 126.9841))):
+            scope = {'entry': 100, 'requested_leverage': leverage, 'tier_max_leverage': tier_max}
+            scope['m'] = eval(margin_rate.replace(' x ', ' * ').replace('tier max leverage', 'tier_max_leverage'), scope)
+            self.assertEqual(tuple(round(eval(side.replace(' x ', ' * '), scope), 4) for side in (long, short)), expected)
 
 
 @unittest.skipUnless(shutil.which('jq') or os.environ.get('CI'), 'jq is not installed')

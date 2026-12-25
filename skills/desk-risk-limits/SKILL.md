@@ -48,10 +48,10 @@ Interview the user, one question at a time, then write `/workspace/trading-desk/
 - daily loss stop: -2% of start-of-day equity -> no new risk until the user resets in writing
 - max slippage tolerance at send: 10 bps  # Execution Trader stops if mid moved further
 - correlated cluster limit: majors (BTC, ETH, SOL) count as one cluster; max 2 positions per cluster
-- standing approvals: none          # recommended: protective stops (reduce-only), any network
-- unprotected position deadline: 15m  # then tell the user to fix it in the Hyperliquid app
 - notes:
 ```
+
+Standing approvals and the unprotected position deadline belong in `desk.md`, where the desk looks for them.
 
 Sensible starting points for someone new to perps: 0.25-0.5% per trade, 3x or lower, testnet first. Do not argue the user up or down; record what they choose and enforce it, within the ceilings in section 0.
 
@@ -61,7 +61,7 @@ Inputs you need before you start: entry price, stop price, side, market, the cur
 
 ### 2.1 Read live state (never from memory)
 
-- Account: `clearinghouseState` for equity (`marginSummary.accountValue`), free margin (`accountValue - totalMarginUsed`), positions (`assetPositions[].position`: `coin`, `szi`, `entryPx`, `leverage`, `liquidationPx`, `marginUsed`, `unrealizedPnl`) and open orders via `openOrders` / `frontendOpenOrders`; and `activeAssetData` for the market, whose `availableToTrade` (buy, sell) and `maxTradeSzs` are the exchange's own figures for what can be opened at the account's current leverage setting. Skill: `hyperliquid-account`.
+- Account: `clearinghouseState` for equity (`marginSummary.accountValue`), free margin (`accountValue - totalMarginUsed`), positions (`assetPositions[].position`: `coin`, `szi`, `entryPx`, `leverage`, `liquidationPx`, `marginUsed`, `unrealizedPnl`) and open orders via `openOrders` / `frontendOpenOrders`, all repeated with `dex` for each HIP-3 dex the account uses; and `activeAssetData` for the market, whose `availableToTrade` (buy, sell) and `maxTradeSzs` are the exchange's own figures for what can be opened at the account's current leverage setting. Skill: `hyperliquid-account`.
 - Market: `meta` for the asset's `szDecimals`, `maxLeverage` and its margin table; `metaAndAssetCtxs` for mark and mid; `l2Book` depth from the Market Analyst's evidence. Skill: `hyperliquid-market-data`.
 - Day PnL: since 00:00 UTC, as a percentage of equity at the start of that day, from the day PnL command in `hyperliquid-account`. Not the change in account value, which transfers distort. No figure, or an unclear account mode, is `missing input` for new risk; it never blocks a reduce-only stop or exit.
 
@@ -75,7 +75,8 @@ Record each request's account, network, exchange time where supplied, and local 
 risk_usd          = equity x max_risk_pct
 stop_distance     = |entry - stop|                     (must be > 0)
 slip_stop         = assumed slippage on a triggered stop, in price units
-                    (at least the market's current spread; widen it on thin l2Book depth for this size)
+                    (at least the larger of 10 bps of entry and the current spread;
+                    widen it on thin l2Book depth for this size)
 stop_fill         = stop - slip_stop  (long)   |   stop + slip_stop  (short)
 taker_fee         = the account's taker rate from `userFees` (a stop is a market exit; it pays taker)
 fees_per_unit     = (entry + stop_fill) x taker_fee    (entry leg and exit leg)
@@ -90,6 +91,10 @@ max_lev_here      = min(ceiling 20x, limits.max_leverage, tier max leverage)
 margin_needed     = notional / requested_leverage      (requested_leverage <= max_lev_here)
 check             margin_needed + pending_margin <= free_margin x 0.8
                     (20% headroom; tighter if the user says so)
+check             isolated margin only: stop_fill > liq_est (long)   |   stop_fill < liq_est (short)
+                    m = 1 / (2 x tier max leverage)      (maintenance margin rate)
+                    liq_est = entry - (entry / requested_leverage - entry x m) / (1 - m)   (long)
+                              entry + (entry / requested_leverage - entry x m) / (1 + m)   (short)
 open_risk_after   = sum(stressed risk of open positions) + pending_risk + risk_usd
 check             open_risk_after <= equity x max_total_open_risk
 check             open_risk_after <= equity x 6%       (desk ceiling, section 0)
@@ -120,7 +125,7 @@ Example: equity $10,000 and a 2% total-risk limit allow $200. Positions risk $40
 
 Max leverage on Hyperliquid is per market and **tiered by position notional**: the headline max applies only up to the first tier's notional; larger positions get lower max leverage. Read the market's margin table from `meta` (`marginTables`, matched via the asset's `marginTableId`) and use the tier that the post-trade notional lands in. A size that fits at the headline leverage may not fit at the tier it actually lands in. Say which tier applied.
 
-For isolated-margin positions the position's own margin, not account free margin, is what stands between the position and liquidation; check `liquidationPx` after the fact when the position exists.
+For isolated-margin positions the position's own margin, not account free margin, is what stands between the position and liquidation, and a stop beyond the liquidation price never fires. A long at 10x on a market whose maximum is 10x is liquidated about 5.3% below entry. When `liq_est` fails the ticket, the fix is lower leverage or a closer stop, and the user chooses. Once the position exists, compare its `liquidationPx` with the stop; if liquidation comes first, treat the position as unprotected.
 
 ### 2.4 Output
 
@@ -128,7 +133,7 @@ PASS: the block in `agents/risk-manager.md` (inputs, sizing, leverage and tier, 
 
 ## 3. Book check ("how's the book")
 
-From `clearinghouseState`, `openOrders`/`frontendOpenOrders`, `metaAndAssetCtxs`:
+From `clearinghouseState`, `openOrders`/`frontendOpenOrders`, `metaAndAssetCtxs`, on the main dex and every HIP-3 dex the account uses:
 
 - equity, free margin, `crossMaintenanceMarginUsed`, margin ratio (`crossMaintenanceMarginUsed / crossMarginSummary.accountValue`), and the distance from mark to `liquidationPx` per position in percent
 - positions: coin, side, size, entry, mark, unrealised PnL, leverage and mode, margin used
@@ -143,7 +148,7 @@ Timestamp everything. Save a copy under `/workspace/trading-desk/briefs/YYYY-MM-
 ## 4. When the desk hits a limit
 
 - Daily loss stop hit: post it once on the floor, set `status: no-new-risk` in `desk.md`, and REJECT new proposals with that gate until the user resets in writing. Exits and protection are still allowed.
-- Unprotected position discovered: alert the Desk Lead and Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes straight out under that standing approval. If not, the alert carries the exposure and the distance to liquidation, and once the deadline in `desk.md` passes the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
+- Unprotected position discovered: alert the Desk Lead and Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes out under that standing approval, though the app may still ask them. Either way the alert carries the exposure and the distance to liquidation, and if no stop is confirmed resting when the deadline in `desk.md` passes, the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
 - Limits file missing or unversioned: the desk is a research desk until it exists.
 - Mandate daily loss stop hit: suspend the mandate for the rest of the UTC day (section 5) and alert the user. New sends need approval by id until 00:00 UTC.
 

@@ -63,7 +63,7 @@ Compute:
 
 Grade:
 
-- **Process:** clean / minor break / major break, with the specific stage named. A major break is any send without PASS or without approval by id or a passing mandate check, any missing protection, any resend on unknown result, or any limit breached.
+- **Process:** clean / minor break / major break, with the specific stage named. A major break is any send without PASS or without approval by id, a passing mandate check or a standing approval that covers it, any missing protection, any resend on unknown result, or any limit breached.
 - **Outcome:** result in R and USD, stated without adjectives.
 
 Then **one thing**: a leak, a control that worked, or a break, chosen because it is repeatable. Not a list.

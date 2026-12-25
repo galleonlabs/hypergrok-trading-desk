@@ -66,7 +66,7 @@ ADDR = os.environ.get("HYPERLIQUID_ACCOUNT_ADDRESS")
 LOG = open("/workspace/trading-desk/watch/ws.log", "a")
 
 def on_msg(msg):
-    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "channel": msg.get("channel"), "data": msg.get("data")})
+    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "net": NETWORK, "account": ADDR, "channel": msg.get("channel"), "data": msg.get("data")})
     LOG.write(line + "\n"); LOG.flush()
     if msg.get("channel") == "userFills" and not msg["data"].get("isSnapshot"):
         for f in msg["data"]["fills"]:
@@ -94,7 +94,7 @@ nohup python3 /workspace/trading-desk/watch/ws_watch.py >> /workspace/trading-de
 echo $! > /workspace/trading-desk/watch/ws_watch.pid
 ```
 
-Heartbeat check for a routine: `tail -1 /workspace/trading-desk/watch/ws.log` should be recent; if the pid is gone or the log exceeds the watch's staleness bound, mark the watch unavailable, restart it and complete the recovery below. A new PID or subscription acknowledgement does not prove that missed account activity has been recovered.
+Heartbeat check for a routine: `tail -1 /workspace/trading-desk/watch/ws.log` should be recent, and its `net` and `account` should match `desk.md`. Without its settings this script watches testnet, and `"account": null` means it sends no fill or order alerts; a background shell may not load the file that sets them. If either is wrong, the pid is gone or the log exceeds the watch's staleness bound, mark the watch unavailable, fix the settings, restart it and complete the recovery below. A new PID or subscription acknowledgement does not prove that missed account activity has been recovered.
 
 ## TypeScript (`@nktkas/hyperliquid`)
 

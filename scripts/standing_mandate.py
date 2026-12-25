@@ -35,7 +35,7 @@ COUNT_RE = re.compile(r"^(\d+)$")
 VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc", "majors", "none"}
 # Words that restrict a list instead of naming a market.
 RESTRICTING_WORDS = {"not", "no", "never", "only", "except", "exclude", "excluding", "but", "without", "minus", "less",
-                     "long", "longs", "short", "shorts", "avoid", "max", "until", "off", "paused", "draft", "inactive"}
+                     "long", "longs", "short", "shorts", "avoid", "skip", "max", "until", "off", "paused", "draft", "inactive"}
 KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")  # an address has 40; keys are often pasted without the 0x
 SEPARATOR_RE = re.compile(r"(?:[-*_]\s*){3,}")
 SUSPENSION_RE = re.compile(r"\bmandate\s+suspended\b.*\breason\s*[:=]?\s*daily[\s_-]*loss[\s_-]*stop\b", re.IGNORECASE)

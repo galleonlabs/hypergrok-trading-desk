@@ -116,9 +116,10 @@ Same `order` action; asset id is `10000 + index` in `spotMeta.universe`; size de
 
 ```python
 from decimal import Decimal, ROUND_DOWN, ROUND_UP, ROUND_HALF_UP
+from hyperliquid.utils.signing import float_to_wire
 pair_name = "PURR/USDC"
 spot = info.spot_meta()
-pair = next(p for p in spot["universe"] if p["name"] == pair_name)
+pair = next(p for p in spot["universe"] if p["name"] == info.name_to_coin[pair_name])   # most pairs are listed as "@107", not by name
 base_dec = next(t for t in spot["tokens"] if t["index"] == pair["tokens"][0])["szDecimals"]
 
 def round_px_spot(px, rounding=ROUND_HALF_UP):

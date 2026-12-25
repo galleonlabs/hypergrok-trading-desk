@@ -41,14 +41,15 @@ mandate does not ask.
 
 It reads the command text and any script file the command names. Relative paths
 are resolved from the session working directory and from each literal ``cd`` in
-the command. Shell scripts are included. A named script that exists but is too
+the command. A variable in a path is filled in from the environment, or from an
+assignment in the same command. Shell scripts are included. A named script that exists but is too
 large or unreadable to scan is treated as a write, so a skipped file cannot
 slip past. The decision text redacts a 32-byte hex key and never includes the
 command or file body.
 
-It does not follow imports, expand globs, or resolve a ``cd`` target that is a
-variable, command substitution or glob. A write hidden in a helper module, or
-in a file the shell will name only after expansion, is not seen. Treat it as a
+It does not follow imports, expand globs, or resolve a path that holds a command
+substitution or a variable set elsewhere, for example in an earlier command. A
+write hidden in a helper module or behind such a path is not seen. Treat it as a
 backstop, not as the approval.
 """
 import json
@@ -153,7 +154,10 @@ BARE_SCRIPT_RE = re.compile(rf"""(?<![\w./~\\-])((?:[\w./~-]|\\[^\w\n])+\.(?:{_S
 CD_RE = re.compile(
     r"""(?:^|&&|\|\||[;\n({"'])\s*(?:cd|(?i:set-location|push-location))\s+("[^"\n]+"|'[^'\n]+'|~?[^\s;&|)"']+)"""
 )
-KEY_RE = re.compile(r"0x[0-9a-fA-F]{64}")
+ASSIGN_RE = re.compile(r"""(?:^|[\s;&|(])(?:\$(?:env:)?)?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|)"']+)""", re.IGNORECASE)
+# $NAME, ${NAME}, ${NAME:-default}, and PowerShell's $env:NAME and ${env:NAME}.
+VARIABLE_RE = re.compile(r"\$(?:env:)?([A-Za-z_]\w*)|\$\{(?:env:)?([A-Za-z_]\w*)(?::?-([^}$\n]*))?\}", re.IGNORECASE)
+KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")
 # Writes a standing mandate may cover. Everything else in WRITE_METHODS asks.
 MANDATE_METHODS = {name.lower() for name in (
     "order", "bulk_orders", "market_open", "market_close", "cancel", "bulk_cancel",
@@ -409,9 +413,22 @@ def candidate_paths(token, roots):
     return [os.path.normpath(os.path.join(root, path)) for root in roots]
 
 
+def fill_variables(command):
+    """Otherwise "$HYPERGROK_DESK_ROOT/tickets/send.py" names no file and its order goes unseen."""
+    assigned = {}
+
+    def value(match):
+        name = match.group(1) or match.group(2)
+        found = assigned.get(name) or os.environ.get(name) or match.group(3)
+        return match.group(0) if found is None else found.replace("\\", "/")
+
+    for name, text in ASSIGN_RE.findall(command):
+        assigned[name] = VARIABLE_RE.sub(value, text.strip("\"'"))
+    return VARIABLE_RE.sub(value, command)
+
+
 def named_scripts(command, cwd):
-    # Otherwise "$HYPERGROK_DESK_ROOT/tickets/send.py" names no file and its order goes unseen.
-    command = os.path.expandvars(command)
+    command = fill_variables(command)
     tokens = script_tokens(command)
     if len(tokens) > MAX_SCRIPTS:
         raise Unscanned(f"{len(tokens)} named scripts")
@@ -449,7 +466,7 @@ def decide(event):
         return None
     if tool == "PowerShell":
         # A backslash separates folders there and never escapes.
-        command = re.sub(r"\$env:", "$", command.replace("\\", "/"), flags=re.IGNORECASE)
+        command = command.replace("\\", "/")
     if "desk.md" in command.lower() and DESK_RECORD_WRITE_RE.search(command):
         return ask(
             "HyperGrok: this command may change desk.md, which holds any standing mandate. "

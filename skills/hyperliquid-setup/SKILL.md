@@ -154,9 +154,9 @@ acts_for_account = role.get("role") == "agent" and role.get("data", {}).get("use
 unexpired = named is not None and (named["validUntil"] or 0) > time.time() * 1000
 approved = acts_for_account and unexpired               # an unnamed agent is not listed, so its expiry cannot be checked
 state = info.user_state(account)
-mode = info.query_user_abstraction_state(account)       # a unified account keeps its balance on the spot side
-usdc = next((b["total"] for b in info.spot_user_state(account)["balances"] if b["token"] == 0), "0")
-account_value = usdc if mode == "unifiedAccount" else state["marginSummary"]["accountValue"]
+mode = info.query_user_abstraction_state(account)       # these two modes keep the balance on the spot side
+usdc = next((b["total"] for b in info.spot_user_state(account)["balances"] if b.get("token") == 0), "0")
+account_value = usdc if mode in ("unifiedAccount", "portfolioMargin") else state["marginSummary"]["accountValue"]
 
 print(f"network={network} account={account}")
 print(f"api_wallet={agent_addr} role={role.get('role')} approved_for_account={approved}")

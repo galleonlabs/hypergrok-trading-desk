@@ -212,12 +212,19 @@ class ExchangeWriteGateTest(unittest.TestCase):
             with open(os.path.join(desk, "tickets", "send.py"), "w", encoding="utf-8") as handle:
                 handle.write("exchange.order('ETH', True, 0.1, 3000, {'limit': {'tif': 'Gtc'}})\n")
             for command in ('python3 "$HYPERGROK_DESK_ROOT/tickets/send.py" --ticket HG-1', "python3 ${HYPERGROK_DESK_ROOT}/tickets/send.py",
-                            'cd "$HYPERGROK_DESK_ROOT" && python3 tickets/send.py'):
+                            'cd "$HYPERGROK_DESK_ROOT" && python3 tickets/send.py',
+                            f'export DESK_FIXTURE="{desk}" && python3 "$DESK_FIXTURE/tickets/send.py"',
+                            f"BASE_FIXTURE={desk}; DESK_FIXTURE=$BASE_FIXTURE/tickets; python3 $DESK_FIXTURE/send.py",
+                            f'python3 "${{DESK_FIXTURE:-{desk}}}/tickets/send.py"'):
                 with self.subTest(command=command):
                     self.assertAsks(bash(command))
-            shell = {**bash('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"'), "tool_name": "PowerShell"}
-            self.assertAsks(shell)
-            self.assertIsNone(gate.decide(bash('python3 "$HYPERGROK_UNSET_FIXTURE/tickets/send.py"')))
+            for command in ('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"', 'python "${env:HYPERGROK_DESK_ROOT}\\tickets\\send.py"',
+                            f'$desk = "{desk}"; python "$desk/tickets/send.py"'):
+                with self.subTest(command=command):
+                    self.assertAsks({**bash(command), "tool_name": "PowerShell"})
+            self.assertIsNone(gate.decide(bash('python3 "$DESK_FIXTURE/tickets/send.py"')))
+        with patch.dict(os.environ, {"DESK_FIXTURE": "C:\\Users\\me"}):
+            self.assertEqual(gate.fill_variables("python $DESK_FIXTURE/send.py"), "python C:/Users/me/send.py")
 
     def test_script_started_from_a_subshell_or_quoted_command_asks(self):
         with tempfile.TemporaryDirectory() as root:
@@ -269,7 +276,8 @@ class ExchangeWriteGateTest(unittest.TestCase):
 
     def test_one_long_token_is_read_well_inside_the_hook_timeout(self):
         started = time.monotonic()
-        self.assertIsNone(gate.decide(bash("printf " + "ab" * 50_000 + " | wc -c")))
+        for token in ("ab" * 50_000, "${A:-" * 50_000, "A=" * 50_000):
+            self.assertIsNone(gate.decide(bash(f"printf {token} | wc -c")))
         self.assertLess(time.monotonic() - started, 3)
 
     def test_unreadable_script_asks_without_echoing_a_key(self):

@@ -68,9 +68,10 @@ class OfflineExchange:
 
 def offline_info(size='0.5', timeout=None, **_):
     return SimpleNamespace(
-        timeout=timeout, name_to_asset=lambda _: 1,
+        timeout=timeout, name_to_asset=lambda _: 1, name_to_coin={'PURR/USDC': 'PURR/USDC', 'HYPE/USDC': '@107'},
         meta=lambda: {'universe': [{'name': 'ETH', 'szDecimals': 4}]}, all_mids=lambda: {'ETH': '3000.05'},
-        spot_meta=lambda: {'universe': [{'name': 'PURR/USDC', 'tokens': [1, 0]}], 'tokens': [{'index': 1, 'szDecimals': 0}]},
+        spot_meta=lambda: {'universe': [{'name': 'PURR/USDC', 'tokens': [1, 0]}, {'name': '@107', 'tokens': [150, 0]}],
+                           'tokens': [{'index': 1, 'szDecimals': 0}, {'index': 150, 'szDecimals': 2}]},
         user_state=lambda _: {'assetPositions': [{'position': {'coin': 'ETH', 'szi': size}}]},
         post=lambda *_: {'leverage': {'type': 'cross', 'value': 3}})
 
@@ -147,7 +148,7 @@ class PublishedSendsTest(unittest.TestCase):
             for name, block in self.SENDS:
                 with self.subTest(skill=name, block=block.splitlines()[0], expiry=expiry):
                     scope = published_header(expiry)
-                    if name == 'advanced':
+                    if 'send_l1(' in block:  # the others must bring their own imports
                         run_published(send_l1, scope)
                     sent, _, refused = run_published(block, scope)
                     self.assertEqual(refused, deadline is None)
@@ -166,6 +167,11 @@ class PublishedSendsTest(unittest.TestCase):
                      'const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);', 'if (deadline <= Date.now()) throw',
                      'new ExchangeClient({ transport, wallet, defaultExpiresAfter, nonceManager })'):
             self.assertIn(line, text)
+
+    def test_a_spot_pair_listed_by_number_resolves(self):
+        scope = published_header()
+        sent, _, _ = run_published(self.block('pair_name = ').replace('PURR/USDC', 'HYPE/USDC'), scope)
+        self.assertEqual((len(sent), scope['base_dec']), (1, 2))
 
     def test_every_client_has_a_timeout(self):
         clients = [line for path in sorted((ROOT / 'skills').glob('*/SKILL.md')) for line in path.read_text().splitlines()
@@ -344,6 +350,7 @@ class OrderRoundingTest(unittest.TestCase):
         for role, acts_for, expiry, expected, mode, equity in (
             ('agent', 'account', 1000001, True, 'default', '0.5'),
             ('agent', 'account', 1000001, True, 'unifiedAccount', '1000'),
+            ('agent', 'account', 1000001, True, 'portfolioMargin', '1000'),
             ('agent', 'account', 999999, False, 'default', '0.5'),
             ('missing', 'account', 1000001, False, 'default', '0.5'),
             ('agent', 'different-account', 1000001, False, 'default', '0.5'),
@@ -355,7 +362,7 @@ class OrderRoundingTest(unittest.TestCase):
                     user_role=lambda _: {'role': role, 'data': {'user': acts_for}},
                     extra_agents=lambda _: agents,
                     user_state=lambda _: {'marginSummary': {'accountValue': '0.5'}, 'assetPositions': []},
-                    spot_user_state=lambda _: {'balances': [{'token': 150, 'total': '7'}, {'token': 0, 'total': '1000'}]},
+                    spot_user_state=lambda _: {'balances': [{'coin': '+10', 'total': '3'}, {'token': 150, 'total': '7'}, {'token': 0, 'total': '1000'}]},
                     query_user_abstraction_state=lambda _: mode,
                 )
                 scope = dict(

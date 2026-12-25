@@ -23,7 +23,7 @@ Python header (SDK):
 ```python
 from hyperliquid.info import Info
 from hyperliquid.utils import constants
-info = Info(constants.MAINNET_API_URL, skip_ws=True, timeout=15)     # TESTNET_API_URL for testnet
+info = Info(constants.MAINNET_API_URL, skip_ws=True, timeout=15)     # TESTNET_API_URL for testnet; add perp_dexs=["", "xyz"] to read xyz:TSLA
 ```
 
 ## Read-only snapshot contract

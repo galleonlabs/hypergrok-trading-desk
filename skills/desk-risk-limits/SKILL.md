@@ -38,7 +38,7 @@ Interview the user, one question at a time, then write `/workspace/trading-desk/
 
 - network: testnet            # testnet | mainnet
 - account: 0xabc...def        # the account the API wallet acts for
-- equity basis: marginSummary.accountValue from clearinghouseState, read live   # unified account: the USDC `total`
+- equity basis: marginSummary.accountValue from clearinghouseState, read live   # unified account: see hyperliquid-account
 - max risk per trade: 0.5% of equity      # loss if the stop is hit
 - max total open risk: 2% of equity       # positions plus reserved risk for pending entries
 - max leverage per market: 3x             # never above the exchange max, and never above this
@@ -78,7 +78,8 @@ slip_stop         = assumed slippage on a triggered stop, in price units
                     (at least the larger of 10 bps of entry and the current spread;
                     widen it on thin l2Book depth for this size)
 stop_fill         = stop - slip_stop  (long)   |   stop + slip_stop  (short)
-taker_fee         = the account's taker rate from `userFees` (a stop is a market exit; it pays taker)
+taker_fee         = the account's taker rate from `userFees` (a stop is a market exit; it pays taker);
+                    a HIP-3 market multiplies it, see `hyperliquid-account`
 fees_per_unit     = (entry + stop_fill) x taker_fee    (entry leg and exit leg)
 stressed_distance = |entry - stop_fill| + fees_per_unit
 raw_size          = risk_usd / stressed_distance       (never risk_usd / stop_distance)
@@ -152,10 +153,10 @@ Timestamp everything. Save a copy under `/workspace/trading-desk/briefs/YYYY-MM-
 
 ## 4. When the desk hits a limit
 
-- Daily loss stop hit: post it once on the floor, set `status: no-new-risk` in `desk.md`, and REJECT new proposals with that gate until the user resets in writing. Exits and protection are still allowed.
+- Daily loss stop hit: post it once on the floor, set `status: no-new-risk` in `desk.md`, and REJECT new proposals with that gate until the user resets in writing. Exits and protection are still allowed. Name every resting entry in that message and raise its cancel ticket at once, because it can still fill and add risk. If part of one has filled, put a stop on that part first: cancelling the rest also cancels the attached stop.
 - Unprotected position discovered: alert the user, the Desk Lead and the Execution Trader immediately; a protective stop ticket goes through the lifecycle at priority. If the user pre-authorised protective stops, it goes out under that standing approval, though the app may still ask them. Either way the alert carries the exposure and the distance to liquidation, and if no stop is confirmed resting for the full position, ahead of `liquidationPx`, when the deadline in `desk.md` passes, the desk tells the user to close or protect the position in the Hyperliquid app themselves (`desk-incident-response` playbook D).
 - Limits file missing or unversioned: the desk is a research desk until it exists.
-- Mandate daily loss stop hit: suspend the mandate for the rest of the UTC day (section 5) and alert the user. New sends need approval by id until 00:00 UTC.
+- Mandate daily loss stop hit: suspend the mandate for the rest of the UTC day (section 5) and alert the user. New sends need approval by id until 00:00 UTC. Resting entries need the same cancel tickets as above.
 
 ## 5. Standing mandate tickets
 

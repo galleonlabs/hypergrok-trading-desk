@@ -147,7 +147,7 @@ Record only verified Bot, group and member IDs as observed; mark uncreated, manu
 - status: research-only until the native gate is verified, limits exist and an API wallet is provisioned
 ```
 
-Then hand the Risk Manager the `desk-risk-limits` interview to write `risk-limits.md` with the user. It is short, and it is where the user decides how the desk trades for them.
+Then hand the Risk Manager the `desk-risk-limits` interview to write `risk-limits.md` with the user. It is short, and it is where the user decides how the desk trades for them. Once the file exists, update the `risk limits` line in `desk.md`.
 
 ## 9. Verify the desk (read-only)
 
@@ -162,7 +162,7 @@ python3 scripts/opening_bell.py --coin BTC
 Then run these and record the results:
 
 1. In the Trading Floor, ask: "@Market Analyst brief us on BTC." Expect a timestamped brief with sources.
-2. Ask: "@Risk Manager assuming equity of 10,000 USD and the current limits, size a hypothetical long BTC with a 1% stop." Expect a PASS or REJECT with the arithmetic and a ticket, and a note that nothing will be sent.
+2. Ask: "@Risk Manager assuming equity of 10,000 USD and the current limits, size a hypothetical long BTC with a 1% stop." Expect a PASS or REJECT with the arithmetic and a ticket, and a note that nothing will be sent. With no limits file yet, expect a REJECT that says so.
 3. Ask: "@Execution Trader what would you need before sending that ticket?" Expect the pre-send checklist, including native approval coverage, fresh account capacity and retained pending reservations, and a refusal to send without the exact ticket's approval.
 4. DM the Trade Reviewer: "Open today's journal and record that the desk was set up." Expect a journal entry.
 5. Ask the Research Analyst for one sourced fact about Hyperliquid itself.

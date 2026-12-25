@@ -31,7 +31,9 @@ PERCENT_RE = re.compile(rf"^{NUMBER}\s*{UNIT}{EQUITY}$", re.IGNORECASE)
 LOSS_RE = re.compile(rf"^([-−–—]?)\s*{NUMBER}\s*({UNIT})?{EQUITY}$", re.IGNORECASE)
 LEVERAGE_RE = re.compile(r"^(x)?\s*(\d+)(?:\.0+)?\s*(x)?$", re.IGNORECASE)
 COUNT_RE = re.compile(r"^(\d+)$")
-VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc"}
+VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc", "majors", "none"}
+# Words that restrict a list. `NOT` in capitals is left alone, because a ticker can be spelled that way.
+RESTRICTING_WORDS = {"not", "no", "only", "except", "excluding", "but", "without", "long", "longs", "short", "shorts"}
 KEY_RE = re.compile(r"0x[0-9a-fA-F]{64}")
 SUSPENSION_RE = re.compile(r"\bmandate\s+suspended\b.*\breason\s*[:=]?\s*daily[\s_-]*loss[\s_-]*stop\b", re.IGNORECASE)
 COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
@@ -73,6 +75,8 @@ SYNONYMS = {
     "risk per trade": "max risk per trade", "total open risk": "max total open risk",
     "max open risk": "max total open risk", "leverage": "max leverage", "market": "markets",
 }
+OPTIONAL_NAMES = tuple(name for name, required in FIELDS if not required) + tuple(
+    name for name, field in SYNONYMS.items() if not dict(FIELDS)[field])
 
 # The desk ceilings from desk-risk-limits section 0. They stay the defaults without a mandate; a mandate
 # may set its own values above them, and the report says so.
@@ -120,8 +124,15 @@ def _is_mandate_heading(line: str) -> bool:
     return text is not None and _normalise(text).lower() == "standing mandate"
 
 
-def _is_markdown_heading(line: str) -> bool:
-    return QUOTE_RE.sub("", line.replace("﻿", "")).strip().startswith("#")
+def _heading_level(line: str) -> int:
+    """How many `#` a markdown heading has, or 0 for any other line."""
+    text = QUOTE_RE.sub("", line.replace("﻿", "")).strip()
+    return len(text) - len(text.lstrip("#"))
+
+
+def _looks_like_a_field(cleaned: str) -> bool:
+    """An unreadable line that may be a limit: a required field left out is reported as missing, an optional one is not."""
+    return re.search(r":(\s|$)", cleaned) is not None or cleaned.lower().startswith(OPTIONAL_NAMES)
 
 
 def parse(text: str) -> dict:
@@ -158,12 +169,19 @@ def parse(text: str) -> dict:
     if "none" in state_values:
         return {"state": "invalid", "reason": "a mandate block and `standing mandate: none` are both present; remove one"}
 
-    raw, duplicates, unknown, notes = {}, [], [], []
+    raw, duplicates, unknown, unread, notes = {}, [], [], [], []
     last = None
+    block_level = _heading_level(lines[starts[0]])
     for line in lines[starts[0] + 1:]:
-        if _is_markdown_heading(line) or (_heading_text(line) is not None and not FIELD_RE.match(_clean(line)[:-1] + ": x")
-                                          and _clean(line).rstrip(":").lower() not in FIELD_NAMES and _clean(line).rstrip(":").lower() not in SYNONYMS):
-            break
+        level, heading = _heading_level(line), _heading_text(line)
+        name = _clean(line).rstrip(":").lower()
+        if level or (heading is not None and not FIELD_RE.match(_clean(line)[:-1] + ": x") and name not in FIELD_NAMES and name not in SYNONYMS):
+            if not block_level or 0 < level <= block_level:
+                break
+            last = None  # a deeper or bold heading is still inside the block, and so are the limits under it
+            if _looks_like_a_field(heading):
+                unread.append(redact(heading)[:60])
+            continue
         cleaned = _clean(line)
         if not cleaned:
             last = None  # a blank line ends a wrapped acknowledgement
@@ -173,6 +191,8 @@ def parse(text: str) -> dict:
             if last is not None:
                 # A wrapped value continues until the next field, a blank line or a heading.
                 raw[last] = _normalise(raw[last] + " " + (cleaned if last == "acknowledgement" else _strip_comment(cleaned)))
+            elif _looks_like_a_field(cleaned):
+                unread.append(redact(cleaned)[:60])
             else:
                 notes.append(f"ignored line: {redact(cleaned)[:60]}")
             continue
@@ -191,6 +211,8 @@ def parse(text: str) -> dict:
         last = key
     if unknown:
         return {"state": "invalid", "reason": f"unknown field in the mandate block: {', '.join(unknown)}; check the spelling against docs/STANDING_MANDATE.md"}
+    if unread:
+        return {"state": "invalid", "reason": f"cannot read this line in the mandate block: {unread[0]}; write it as `field: value`, or move it out of the block"}
     if duplicates:
         return {"state": "invalid", "reason": f"field written more than once: {', '.join(sorted(set(duplicates)))}"}
     return {"state": "block", "raw": raw, "notes": notes}
@@ -289,13 +311,15 @@ def check_fields(raw: dict, today: dt.date, notes: list | None = None) -> list[d
                     continue
                 if not parts:
                     raise ValueError("list at least one market, or write `all`")
+                if "," in value and any(len(part.split()) > 1 for part in value.split(",")):
+                    raise ValueError("put a comma between every market, and nothing else in the list")
                 markets, seen = [], set()
                 for part in parts:
                     market = part
                     if re.search(r"-perp$", market, re.IGNORECASE):
                         market = market[:-5]
                         notes.append(f"markets: read '{part}' as '{market}'")
-                    if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS:
+                    if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS or (market != market.upper() and market.lower() in RESTRICTING_WORDS):
                         raise ValueError(f"not a market name: {part} (write `all` on its own, or list markets)")
                     if market.upper() in seen:
                         notes.append(f"markets: '{part}' is listed twice; counted once")

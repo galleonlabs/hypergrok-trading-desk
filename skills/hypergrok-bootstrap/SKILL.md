@@ -116,11 +116,13 @@ Unless the user explicitly selects testnet or mainnet, create a research desk. R
 - standing approvals: none
 - standing mandate: none   # optional; only the user writes one (docs/STANDING_MANDATE.md)
 - exchange approval gate: unverified; required before provisioning any API wallet key
-- unprotected position deadline: not applicable
+- unprotected position deadline: 15m   # used once the desk trades
 - status: research-only; no API wallet provisioned
 ```
 
 Write it to `/workspace/trading-desk/desk.md`. Do not provision trading access during bootstrap.
+
+Then offer the user the Risk Manager's `desk-risk-limits` interview, and update the `risk limits` line once `risk-limits.md` is written. If they leave it for later, the sizing check in section 6 should be a REJECT for missing limits; that is the right answer and passes the check. Never fill in limits for them.
 
 ## 6. Verify and return the receipt
 

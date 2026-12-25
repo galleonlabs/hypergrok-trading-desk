@@ -205,8 +205,10 @@ def check_workspace(root: str) -> list[Check]:
             text = handle.read()
         safe = KEY_MATERIAL_RE.search(text) is None
         checks.append(result(safe, "desk record", "present; no key-like field detected", "contains a key-like field; remove secrets from disk"))
-        if "risk limits: not yet written" in text or not os.path.isfile(os.path.join(root, "risk-limits.md")):
+        if not os.path.isfile(os.path.join(root, "risk-limits.md")):
             checks.append(Check("WARN", "risk limits", "not written; desk remains research-only"))
+        elif "risk limits: not yet written" in text:
+            checks.append(Check("WARN", "risk limits", "risk-limits.md present, but desk.md still says it is not written; update that line"))
         else:
             checks.append(Check("PASS", "risk limits", "risk-limits.md present"))
         checks.append(check_mandate(root))

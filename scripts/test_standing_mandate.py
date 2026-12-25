@@ -105,7 +105,10 @@ class MandateTest(unittest.TestCase):
     def test_markets_all_or_list_and_wildcards_fail(self):
         self.assertTrue(self.evaluate(record(fields(markets="all")))["in_force"])
         self.assertTrue(self.evaluate(record(fields(markets="BTC, xyz:TSLA")))["in_force"])
-        for value in ("*", "BTC, *", "BTC, all", "any market", "BTC ETH etc", "BTC/ETH"):
+        self.assertTrue(self.evaluate(record(fields(markets="NOT, BTC")))["in_force"])
+        self.assertTrue(self.evaluate(record(fields(markets="\n  - BTC\n  - ETH")))["in_force"])
+        for value in ("*", "BTC, *", "BTC, all", "any market", "BTC ETH etc", "BTC/ETH", "BTC, ETH, not SOL", "BTC\n- longs only",
+                      "BTC, ETH minus", "BTC short", "majors", "none"):
             with self.subTest(markets=value):
                 report = self.evaluate(record(fields(markets=value)))
                 self.assertEqual(self.status(report, "markets")["status"], "invalid")
@@ -189,6 +192,20 @@ class MandateTest(unittest.TestCase):
         self.assertTrue(report["in_force"], report["reasons"])
         self.assertTrue(any("ignored" in note for note in report["notes"]))
 
+    def test_a_limit_inside_the_block_is_never_dropped(self):
+        for tail in ("### Optional\n- expires: 2026-10-20\n", "**Optional (mine)**\n- expires: 2026-10-20\n", "**Optional (mine):**\n\n- expires: 2026-10-20\n"):
+            with self.subTest(tail=tail):
+                report = self.evaluate(record(fields(written="2026-10-16", expires=None)) + tail)
+                self.assertEqual((report["verdict"], report["in_force"]), ("expired", False))
+        for line in ("expires (UTC): 2026-10-20", "expires 2026-10-20", "- max new entries/day: 2", "- entries per day 2",
+                     "**expires (UTC): 2026-10-20**", "### expires 2026-10-20"):
+            with self.subTest(line=line):
+                report = self.evaluate(record(fields(**{"expires": None, "max new entries per day": None})) + "\n" + line + "\n")
+                self.assertEqual((report["verdict"], report["in_force"]), ("invalid", False))
+                self.assertIn("cannot read this line", report["reasons"][0])
+        report = self.evaluate(record(fields()) + "\n### Notes\n\nReviewed at 14:05 UTC.\n\n## Bots\n- expires: 2026-10-20\n")
+        self.assertTrue(report["in_force"], report["reasons"])
+
     def test_daily_loss_stop_suspends_for_the_utc_day_only(self):
         self.write(record(fields()))
         journal = os.path.join(self.root, "journal", "2026-11-16.md")
@@ -239,6 +256,15 @@ class MandateTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as output:
             self.assertEqual(mandate.main(["--desk-root", self.root, "--json"]), 0)
         self.assertFalse(json.loads(output.getvalue())["in_force"])
+        today = dt.datetime.now(dt.timezone.utc).date()
+        for expires, journal, verdict, code in ((None, "", "valid", 0), (today - dt.timedelta(days=1), "", "expired", 1),
+                                                (None, "mandate suspended  reason daily-loss-stop", "suspended", 1)):
+            self.write(record(fields(written="2026-01-02", expires=expires)))
+            with open(os.path.join(self.root, "journal", f"{today.isoformat()}.md"), "w", encoding="utf-8") as handle:
+                handle.write(journal)
+            with self.subTest(verdict=verdict), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(mandate.main(["--desk-root", self.root, "--json"]), code)
+                self.assertEqual(json.loads(output.getvalue())["verdict"], verdict)
         with redirect_stdout(io.StringIO()) as output:
             self.assertEqual(mandate.main(["--schema"]), 0)
         self.assertEqual(json.loads(output.getvalue())["command"], "standing_mandate")

@@ -125,11 +125,11 @@ hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq --arg w "$W" '((now/86400|
 
 Samples can be more than two hours apart, so it prints two figures: since the last sample before midnight and since the first one after. Neither is exact. The first can carry some of yesterday's result, and both can miss a move between the two samples. Take the worse one. When they fall on different sides of the stop, or the account traded or its markets moved sharply between the samples, settle the figure before a PASS on new risk or a suspension:
 
-`day PnL = closedPnl - fees + funding since 00:00 UTC + unrealised PnL now - unrealised PnL at 00:00 UTC`
+`day PnL = size now x mark - size at 00:00 x price at 00:00 + sells - buys - fees + funding`
 
-Fills come from `userFillsByTime` and funding from `userFunding`. `closedPnl` counts from the entry price, not from midnight, so the last term is required: for each position held at midnight, signed size x (the 00:00 candle's open - entry price). If it cannot be settled, that is `missing input`.
+Add it up over every market held or traded since 00:00 UTC, with short sizes negative. Sells and buys are price x size from `userFillsByTime`, fees come from the same fills and funding from `userFunding`. Size at 00:00 is `startPosition` on that market's first fill since then, or the size now if there is none; the price is the open of the 00:00 candle. Do not use `closedPnl` or `entryPx`: both count from the entry, not from midnight. With `W=day`, include spot balances. If it cannot be settled, that is `missing input`.
 
-`equity` is the last sample before midnight, or the first funded one after it when the account was empty then. A deposit later in the day does not change the base: the stop stays a percentage of start-of-day equity, and only the user resets it, in writing. Do not use the change in account value: deposits, withdrawals and collateral moves distort it. `perpDay` includes HIP-3 dexs and leaves out spot.
+`equity` is the last sample before midnight, or the first funded one after it when the account was empty then. A deposit later in the day does not change the base: the stop stays a percentage of start-of-day equity, and only the user resets it, in writing. A suspended mandate stays suspended until 00:00 UTC. Do not use the change in account value: deposits, withdrawals and collateral moves distort it. `perpDay` includes HIP-3 dexs and leaves out spot.
 
 Per-market account data (leverage setting, available to trade, max trade sizes) without opening a position: `hl "{\"type\":\"activeAssetData\",\"user\":\"$ADDR\",\"coin\":\"ETH\"}"`.
 

@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -16,6 +17,7 @@ from contextlib import redirect_stdout
 import check_manifests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VALIDATOR = os.path.join(ROOT, "scripts", "check_manifests.py")
 
 
 def run(root):
@@ -367,6 +369,11 @@ def main():
                 failures.append(
                     f"{fixture.__name__}: expected an error naming '{rel}' and '{needle}', got:\n{output}"
                 )
+
+        # check.sh relies on the command's own exit code, so run it on the last broken tree too.
+        command = subprocess.run([sys.executable, VALIDATOR, case], capture_output=True, text=True, check=False)
+        if command.returncode != 1 or command.stdout != output:
+            failures.append(f"the command should exit 1 with the same report, got {command.returncode}:\n{command.stdout}{command.stderr}")
 
     if failures:
         print("\n".join(failures))

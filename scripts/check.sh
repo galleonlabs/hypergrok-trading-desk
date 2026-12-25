@@ -121,7 +121,7 @@ PY
 # the time. They only read this checkout, so they run behind the quick checks.
 slow=(test_check_manifests test_check_grok_template test_release_bump cli_journeys)
 logs="$(mktemp -d)"
-trap 'wait; rm -rf "$logs"' EXIT
+trap 'echo "waiting for the slow checks to finish"; wait; rm -rf "$logs"' EXIT
 pids=()
 for name in "${slow[@]}"; do
   python3 "scripts/$name.py" >"$logs/$name" 2>&1 &
@@ -151,6 +151,7 @@ for i in "${!slow[@]}"; do
   wait "${pids[$i]}" || failed+=" scripts/${slow[$i]}.py"
   cat "$logs/${slow[$i]}"
 done
+trap 'rm -rf "$logs"' EXIT
 if [[ -n "$failed" ]]; then
   echo "FAILED:$failed"
   exit 1

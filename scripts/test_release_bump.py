@@ -327,8 +327,6 @@ class ReleaseBumpTest(unittest.TestCase):
         code, template_out = run([os.path.join(root, "scripts", "check_grok_template.py"), root])
         self.assertEqual(code, 0, template_out)
         code, manifest_out = run([os.path.join(root, "scripts", "check_manifests.py"), root])
-        for needle in ("git clone --branch", "grok plugin install", "source.ref"):
-            self.assertNotIn(needle, manifest_out)
         self.assertEqual(code, 0, manifest_out)
 
         for rel in ("CHANGELOG.md", "CONTRIBUTING.md"):

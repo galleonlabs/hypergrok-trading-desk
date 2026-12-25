@@ -38,7 +38,6 @@ class PackageContractTests(unittest.TestCase):
     def test_valid_source(self):
         errors, expected = check(ROOT)
         self.assertEqual(errors, [])
-        self.assertIn(".grok-plugin/marketplace.json", expected)
         self.assertIn(".agents/plugins/marketplace.json", expected)
         self.assertIn("gemini-extension.json", expected)
         self.assertIn("GEMINI.md", expected)

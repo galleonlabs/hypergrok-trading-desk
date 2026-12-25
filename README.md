@@ -50,7 +50,7 @@ The Desk Lead rings the Opening Bell, installs the skills, builds the team and r
 | Claude Code | [Plugin marketplace](docs/hyperliquid-claude-code.md) | Skills, seven subagents and a backstop hook that asks before likely exchange writes; it cannot see imported helpers or check sizing |
 | Grok Build app (formerly Cursor) | [Local plugin](docs/hyperliquid-cursor.md) | Skills, seven role profiles and the desk rules |
 | Codex | [Codex marketplace](docs/hyperliquid-codex.md) | Skills, with roles run as labelled passes |
-| Gemini CLI | [Extension](docs/hyperliquid-gemini-cli.md) | Skills and `GEMINI.md`, with roles run as labelled passes |
+| Gemini CLI | [Extension](docs/hyperliquid-gemini-cli.md) | Skills and `GEMINI.md`, with roles run as labelled passes; needs a Code Assist Standard or Enterprise licence, or a paid API key |
 | Grok Build terminal | [Pinned release](docs/hyperliquid-grok-build.md) | Skills and seven agents; the desk rules are not a plugin component there |
 
 In Claude Code 2.1.275 or later, install directly with `/plugin install hypergrok --marketplace galleonlabs/hypergrok-trading-desk`. The hook needs `python3`, and 2.1.314 or later to cover commands the Monitor tool starts.

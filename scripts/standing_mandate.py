@@ -372,6 +372,8 @@ def check_fields(raw: dict, today: dt.date, notes: list | None = None) -> list[d
                     raise ValueError(f"{written.isoformat()} is after today ({today.isoformat()} UTC)")
                 results.append(_field(name, "valid", written.isoformat(), "date the user wrote this mandate"))
             elif name == "expires":
+                if re.match(r"\d{4}-\d{2}-\d{2}[T ]", value.strip()):
+                    raise ValueError("write a date without a time; the mandate runs to the end of that UTC day")
                 expires, note = _date(value)
                 if note:
                     notes.append(f"expires: {note}")

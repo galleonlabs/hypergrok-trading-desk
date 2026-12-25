@@ -157,6 +157,9 @@ CD_RE = re.compile(
 ASSIGN_RE = re.compile(r"""(?:^|[\s;&|(])(?:\$(?:env:)?)?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|)"']+)""", re.IGNORECASE)
 # $NAME, ${NAME}, ${NAME:-default}, ${NAME:?message}, and PowerShell's $env:NAME and ${env:NAME}.
 VARIABLE_RE = re.compile(r"\$(?:env:)?([A-Za-z_]\w*)|\$\{(?:env:)?([A-Za-z_]\w*)(?::?(?:-([^}$\n]*)|\?[^}$\n]*))?\}", re.IGNORECASE)
+# One shell word, and its parts: "$DESK"/tickets/send.py is a quoted part and a bare one.
+WORD_RE = re.compile(r"""((?:\$(?:env:)?)?[A-Za-z_]\w*=)?((?:\\.|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|[^\s"'\\;&|()])+)""", re.IGNORECASE)
+WORD_PART_RE = re.compile(r"""\\([^\w./\\])|"((?:\\.|[^"\\\n])*)"|'([^'\n]*)'""")
 KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")
 # Writes a standing mandate may cover. Everything else in WRITE_METHODS asks.
 MANDATE_METHODS = {name.lower() for name in (
@@ -415,11 +418,15 @@ def candidate_paths(token, roots):
 
 def fill_variables(command):
     """Otherwise "$HYPERGROK_DESK_ROOT/tickets/send.py" names no file and its order goes unseen."""
-    assigned = {}
+    assigned, filled = {}, 0
 
     def value(match):
+        nonlocal filled
         name = match.group(1) or match.group(2)
         found = assigned.get(name) or os.environ.get(name) or match.group(3)
+        filled += len(found or "")
+        if filled > MAX_SCRIPT_BYTES:  # B=$A$A; C=$B$B; ... doubles each time and would outlast the hook
+            raise Unscanned("a variable that keeps growing")
         return match.group(0) if found is None else found.replace("\\", "/")
 
     def fill(text):
@@ -430,10 +437,24 @@ def fill_variables(command):
     return fill(command)
 
 
+def join_quotes(command):
+    """Write "$DESK"/tickets/send.py as "$DESK/tickets/send.py", the one path the shell sees."""
+    def join(match):
+        prefix, word = match.group(1) or "", match.group(2)
+        if not re.search(r"""["'$]""", word):
+            return match.group(0)
+        joined = WORD_PART_RE.sub(lambda part: part.group(1) or part.group(2) or part.group(3) or "", word)
+        if WORD_PART_RE.fullmatch(word):  # one quoted string, perhaps a command of its own: bash -c "..."
+            joined = join_quotes(re.sub(r"""\\(["'$\\])""", r"\1", joined))
+        return f'{prefix}"{joined}"'
+
+    return WORD_RE.sub(join, command)
+
+
 def named_scripts(command, cwd):
     seen = set()
     # Read the command as written too: the shell's own value of a variable can differ from this one.
-    for text in dict.fromkeys((command, fill_variables(command))):
+    for text in dict.fromkeys((command, fill_variables(command), fill_variables(join_quotes(command)))):
         tokens = script_tokens(text)
         if len(tokens) > MAX_SCRIPTS:
             raise Unscanned(f"{len(tokens)} named scripts")

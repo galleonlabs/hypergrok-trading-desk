@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -207,17 +208,27 @@ class ExchangeWriteGateTest(unittest.TestCase):
             self.assertAsks(bash('bash "send.sh"', cwd=cwd))
 
     def test_script_named_through_a_variable_asks(self):
-        with tempfile.TemporaryDirectory() as desk, patch.dict(os.environ, {"HYPERGROK_DESK_ROOT": desk}):
+        for folder in ("desk", "my desk "):
+            self.check_paths_with_variables(folder)
+
+    def check_paths_with_variables(self, folder):
+        with tempfile.TemporaryDirectory(prefix=folder) as desk, patch.dict(os.environ, {"HYPERGROK_DESK_ROOT": desk}):
             os.makedirs(os.path.join(desk, "tickets"))
             with open(os.path.join(desk, "tickets", "send.py"), "w", encoding="utf-8") as handle:
                 handle.write("exchange.order('ETH', True, 0.1, 3000, {'limit': {'tif': 'Gtc'}})\n")
             for command in ('python3 "$HYPERGROK_DESK_ROOT/tickets/send.py" --ticket HG-1', "python3 ${HYPERGROK_DESK_ROOT}/tickets/send.py",
                             'cd "$HYPERGROK_DESK_ROOT" && python3 tickets/send.py',
                             f'export DESK_FIXTURE="{desk}" && python3 "$DESK_FIXTURE/tickets/send.py"',
-                            f"BASE_FIXTURE={desk}; DESK_FIXTURE=$BASE_FIXTURE/tickets; python3 $DESK_FIXTURE/send.py",
+                            f"BASE_FIXTURE={shlex.quote(desk)}; DESK_FIXTURE=$BASE_FIXTURE/tickets; python3 $DESK_FIXTURE/send.py",
                             f'python3 "${{DESK_FIXTURE:-{desk}}}/tickets/send.py"',
                             'python3 "${DESK_FIXTURE:-$HYPERGROK_DESK_ROOT/tickets}/send.py"',
-                            'cd "${HYPERGROK_DESK_ROOT:?set it first}" && python3 tickets/send.py'):
+                            'cd "${HYPERGROK_DESK_ROOT:?set it first}" && python3 tickets/send.py',
+                            'python3 "$HYPERGROK_DESK_ROOT"/tickets/send.py --ticket HG-1', 'python3 "${HYPERGROK_DESK_ROOT}"/"tickets"/send.py',
+                            'cd "$HYPERGROK_DESK_ROOT"/tickets && python3 send.py', f'python3 "{desk}"/tickets/send.py',
+                            f'DESK_FIXTURE="{desk}"; python3 "$DESK_FIXTURE"/tickets/send.py',
+                            'DESK_FIXTURE="$HYPERGROK_DESK_ROOT"/tickets && python3 "$DESK_FIXTURE"/send.py',
+                            """bash -lc 'cd "$HYPERGROK_DESK_ROOT"/tickets && python3 send.py'""",
+                            'bash -c "python3 \\"$HYPERGROK_DESK_ROOT\\"/tickets/send.py"'):
                 with self.subTest(command=command):
                     self.assertAsks(bash(command))
             for command in ('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"', 'python "${env:HYPERGROK_DESK_ROOT}\\tickets\\send.py"',
@@ -235,6 +246,15 @@ class ExchangeWriteGateTest(unittest.TestCase):
                             f'D={cwd}; cd "$D" && cd tickets && python3 send.py; D=/elsewhere'):
                 with self.subTest(command=command):
                     self.assertAsks(bash(command, cwd=cwd))
+        for tangle in ('"' * 50_000, "'" * 50_001, '\\"' * 50_000, '"\\"' * 50_000, '"a"b' * 30_000, "a=" * 50_000):
+            started = time.monotonic()
+            gate.join_quotes(tangle)
+            self.assertLess(time.monotonic() - started, 2, tangle[:6])
+        started = time.monotonic()
+        doubling = "V0=aaaaaaaa; " + "".join(f"V{n + 1}=$V{n}$V{n}; " for n in range(22))
+        self.assertAsks(bash(doubling + "exchange.order(1)"))
+        self.assertAsks(bash(doubling + "python3 $V22"))
+        self.assertLess(time.monotonic() - started, 5)
         with patch.dict(os.environ, {"DESK_FIXTURE": "C:\\Users\\me"}):
             self.assertEqual(gate.fill_variables("python $DESK_FIXTURE/send.py"), "python C:/Users/me/send.py")
 

@@ -7,8 +7,10 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -303,6 +305,18 @@ class MandateTest(unittest.TestCase):
                 mandate.main(["--json", "--desk-root", self.root, "--account", "nope"])
         self.assertEqual(exit_error.exception.code, 2)
 
+    @unittest.skipUnless(hasattr(time, "tzset"), "this system cannot change its time zone")
+    def test_today_is_the_utc_date(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        self.write(record())
+        try:
+            with patch.dict(os.environ, {"TZ": "AAA+13" if now.hour < 12 else "AAA-13"}):  # a zone on another date
+                time.tzset()
+                self.assertNotEqual(dt.date.today(), now.date())
+                self.assertEqual(mandate.evaluate(self.root)["date_utc"], now.date().isoformat())
+        finally:
+            time.tzset()
+
     def test_validator_never_writes(self):
         self.write(record(fields()))
         before = {name: os.path.getmtime(os.path.join(self.root, name)) for name in ("desk.md",)}
@@ -404,7 +418,8 @@ class MandateTest(unittest.TestCase):
 
     def test_ambiguous_values_still_fail_closed(self):
         for name, value in (("written", "11/16/2026"), ("written", "16/11/2026"), ("max risk per trade", "0.5"),
-                            ("daily loss stop", "2"), ("max leverage", "x3x"), ("max leverage", "3.5x"), ("expires", "soon")):
+                            ("daily loss stop", "2"), ("max leverage", "x3x"), ("max leverage", "3.5x"), ("expires", "soon"),
+                            ("expires", "2026-11-16T00:30Z"), ("expires", "2026-11-20 22:00-05:00")):
             with self.subTest(field=name, value=value):
                 report = self.evaluate(record(fields(**{name: value})))
                 self.assertEqual(report["verdict"], "invalid")

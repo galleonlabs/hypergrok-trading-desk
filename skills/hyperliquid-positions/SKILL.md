@@ -105,7 +105,7 @@ Never run the orphan sweep on the assumption that a close was total. Confirm it 
 
 ## Protection check (read)
 
-A position is protected when a **reduce-only trigger order** on the opposite side is resting on the exchange, either sized at least to the position or position-tied (`sz: "0.0"`, `isPositionTpsl: true`, meaning "the whole position"). A stop attached to an entry that is still resting does not count. `frontendOpenOrders` lists it like a live stop, but Hyperliquid places it only when the entry fills in full, or is part-filled and then cancelled for insufficient margin. Leave out every `oid` that appears in another open order's `children`. For a HIP-3 position add its dex to the body (`\"dex\":\"xyz\"`), or its stop looks missing:
+A position is protected when **reduce-only stop orders** (triggers on the opposite side) are resting on the exchange: one or more stops whose sizes add up to at least the position, or a position-tied one (`sz: "0.0"`, `isPositionTpsl: true`, meaning "the whole position"). Take-profits do not count. A stop attached to an entry that is still resting does not count. `frontendOpenOrders` lists it like a live stop, but Hyperliquid places it only when the entry fills in full, or is part-filled and then cancelled for insufficient margin. Leave out every `oid` that appears in another open order's `children`. For a HIP-3 position add its dex to the body (`\"dex\":\"xyz\"`), or its stop looks missing:
 
 ```bash
 curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"frontendOpenOrders\",\"user\":\"$ADDR\"}" \
@@ -114,7 +114,7 @@ curl -sS -X POST $BASE/info -H 'Content-Type: application/json' -d "{\"type\":\"
         | {coin, side, sz, triggerPx, triggerCondition, orderType, reduceOnly, isPositionTpsl, oid, cloid}]'
 ```
 
-`side` is `B` (buy) or `A` (sell). A long's stop is an `A` trigger below mark with `reduceOnly: true`; a short's is a `B` trigger above mark. Missing, or undersized without being position-tied: report **unprotected** to the Desk Lead (`desk-incident-response` playbook D).
+`side` is `B` (buy) or `A` (sell). A long's stop is an `A` trigger below mark with `reduceOnly: true`; a short's is a `B` trigger above mark. Missing, or adding up to less than the position without a position-tied one: report **unprotected** to the Desk Lead (`desk-incident-response` playbook D).
 
 ## Outcome holdings
 

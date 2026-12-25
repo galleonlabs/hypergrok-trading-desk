@@ -311,6 +311,18 @@ class PublishedDayPnlTest(unittest.TestCase):
         self.assertEqual(self.day_pnl([(-106, 0), (34, 0)], [(-106, 0), (34, 0)]), (None, [(0, None), (0, None)]))
 
 
+@unittest.skipUnless(shutil.which('jq') or os.environ.get('CI'), 'jq is not installed')
+class PublishedProtectionCheckTest(unittest.TestCase):
+    def test_a_stop_still_waiting_on_its_entry_is_left_out(self):
+        positions = (ROOT / 'skills/hyperliquid-positions/SKILL.md').read_text()
+        program = re.search(r"jq '(\[\.\[\]\.children.*?)'\n```", positions, re.S).group(1)
+        stop = {'coin': 'ETH', 'side': 'A', 'isTrigger': True, 'reduceOnly': True}
+        orders = [{'coin': 'ETH', 'side': 'B', 'oid': 1, 'isTrigger': False, 'children': [{**stop, 'oid': 2}]},
+                  {**stop, 'oid': 2, 'children': []}, {**stop, 'oid': 3, 'children': []}]
+        run = subprocess.run(['jq', '-c', program], input=json.dumps(orders), capture_output=True, text=True, check=True)
+        self.assertEqual([order['oid'] for order in json.loads(run.stdout)], [3])
+
+
 class OrderRoundingTest(unittest.TestCase):
     def test_published_close_keeps_ticket_bound_for_longs_and_shorts(self):
         positions = (ROOT / 'skills/hyperliquid-positions/SKILL.md').read_text()
@@ -397,6 +409,10 @@ class OrderRoundingTest(unittest.TestCase):
                 self.assertLess(encoded, Decimal(trigger))
         self.assertIn('toDecimalPlaces(0, isBuy ? Decimal.ROUND_DOWN : Decimal.ROUND_UP)', ts)
         self.assertNotIn("SDK's documented directional rounding", ts)
+        bracket = ts[ts.index('c: cEntry }'):]
+        self.assertEqual(re.search(r'grouping: "(\w+)"', bracket).group(1), 'normalTpsl')
+        trailing, = re.findall(r'const action = \{ type: "trailingStop".*?\};', advanced, re.S)
+        self.assertIn('isBuy: false, sz: "0.51", reduceOnly: true', trailing)
 
     def test_buy_ceiling_and_sell_floor(self):
         bound = namespace['bounded_px']

@@ -23,7 +23,7 @@
     {"name": "desk-monitoring", "path": "skills/desk-monitoring/SKILL.md", "sha256": "6077ea4ed282bd32ba692eee3d19f79af0ed2946ef26e4163f04c733ddf14b24"},
     {"name": "desk-operating-model", "path": "skills/desk-operating-model/SKILL.md", "sha256": "52dec36522f390ef8144e0c54203035ececde8dfe0fa490f7195330f0186ac45"},
     {"name": "desk-post-trade-review", "path": "skills/desk-post-trade-review/SKILL.md", "sha256": "dd46e3461e4c2e3671e7faa9f32b27d0593e200243b2bfbb856603701c8ca7e9"},
-    {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "ac7ed3f9187156813542b568234e727ab1093050c2d5d9dc918c83d47beb4b76"},
+    {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "9336f4202a7a605ee3ee5a5677a34414e1c60d0ee8e2917e3b80d97b8c5208ef"},
     {"name": "desk-strategy-lab", "path": "skills/desk-strategy-lab/SKILL.md", "sha256": "a48c61094825d6ed368cd14533ee2158543d19365faf87d95806e90353f4c37b"},
     {"name": "desk-trade-lifecycle", "path": "skills/desk-trade-lifecycle/SKILL.md", "sha256": "898bf8975ab9d8b9e7a1d9e809dfe8525c6eb7b3492993cb80d7e52356332ac0"},
     {"name": "hypergrok-bootstrap", "path": "skills/hypergrok-bootstrap/SKILL.md", "sha256": "5a2428f4d4c6ba60b09fcfba57212a308ee8ed4a6abd88767d822f2c39e0b336"},

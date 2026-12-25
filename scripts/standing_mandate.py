@@ -23,7 +23,8 @@ import re
 import sys
 
 ACCOUNT_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
-MARKET_RE = re.compile(r"^(?:[A-Za-z0-9]+(?::[A-Za-z0-9]+)?|@\d+)$")
+# As the exchange spells them: BTC, kPEPE, 0G, xyz:TSLA, @107. A lower-case word is not a market.
+MARKET_RE = re.compile(r"^(?:(?:[A-Za-z0-9]+:)?[a-z]?[0-9]*[A-Z][A-Z0-9]*|@\d+)$")
 NUMBER = r"(\d+(?:[.,]\d+)?|[.,]\d+)"
 UNIT = r"(?:%|\s*percent|\s*per\s*cent|\s*pct)"
 EQUITY = r"(?:\s+of\s+(?:start[- ]of[- ]day\s+)?equity)?"
@@ -34,7 +35,7 @@ COUNT_RE = re.compile(r"^(\d+)$")
 VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc", "majors", "none"}
 # Words that restrict a list instead of naming a market.
 RESTRICTING_WORDS = {"not", "no", "never", "only", "except", "exclude", "excluding", "but", "without", "minus", "less",
-                     "long", "longs", "short", "shorts"}
+                     "long", "longs", "short", "shorts", "avoid", "max", "until", "off", "paused", "draft", "inactive"}
 KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")  # an address has 40; keys are often pasted without the 0x
 SEPARATOR_RE = re.compile(r"(?:[-*_]\s*){3,}")
 SUSPENSION_RE = re.compile(r"\bmandate\s+suspended\b.*\breason\s*[:=]?\s*daily[\s_-]*loss[\s_-]*stop\b", re.IGNORECASE)
@@ -176,12 +177,14 @@ def parse(text: str) -> dict:
     raw, duplicates, unknown, unread, notes = {}, [], [], [], []
     last, rest = None, lines[starts[0] + 1:]
     block_level = _heading_level(lines[starts[0]])
-    for index, line in enumerate(rest):
+    for line in rest:
         level, cleaned = _heading_level(line), _clean(line)
         if 0 < level <= (block_level or 2):
-            if level == 1 != block_level or _heading_text(line).lower().startswith("optional"):
-                # `# optional` is how the template writes a comment, but alone on a line it is a heading.
-                unread.extend(_optional_fields_before_next_heading(rest[index + 1:], raw))
+            title = _heading_text(line)
+            if title.lower().startswith("optional") or (level == 1 != block_level and title[:1].islower()):
+                # The template's `# optional` is a comment, but alone on a line it is a heading that would hide what follows.
+                unread.append(cleaned)
+                continue
             break
         if not cleaned or SEPARATOR_RE.fullmatch(cleaned):
             last = None  # a blank line ends a wrapped value
@@ -192,6 +195,7 @@ def parse(text: str) -> dict:
             if last == "markets" and bulleted:
                 raw[last] = ", ".join(part for part in (raw[last].rstrip(", "), _strip_comment(cleaned)) if part)
             elif last is not None and not (level or bulleted or _looks_like_a_field(cleaned)):
+                notes.append(f"{last}: joined with the line under it, '{redact(cleaned)[:60]}'")
                 raw[last] = _normalise(raw[last] + " " + (cleaned if last == "acknowledgement" else _strip_comment(cleaned)))
             else:
                 unread.append(cleaned)
@@ -216,18 +220,6 @@ def parse(text: str) -> dict:
     if duplicates:
         return {"state": "invalid", "reason": f"field written more than once: {', '.join(sorted(set(duplicates)))}"}
     return {"state": "block", "raw": raw, "notes": notes}
-
-
-def _optional_fields_before_next_heading(lines: list[str], raw: dict) -> list[str]:
-    found = []
-    for line in lines:
-        if _heading_level(line):
-            break
-        match = FIELD_RE.match(_clean(line))
-        key = _normalise(match.group(1).lower()) if match else ""
-        if key in OPTIONAL_NAMES and SYNONYMS.get(key, key) not in raw:
-            found.append(_clean(line))
-    return found
 
 
 def fingerprint(raw: dict) -> str:
@@ -333,7 +325,7 @@ def check_fields(raw: dict, today: dt.date, notes: list | None = None) -> list[d
                         notes.append(f"markets: read '{part}' as '{market}'")
                     if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS or KEY_RE.search(market) or (
                             market.lower() in RESTRICTING_WORDS and not (market == "NOT" and ("," in value or len(parts) == 1))):
-                        raise ValueError(f"not a market name: {part} (write `all` on its own, or list markets)")
+                        raise ValueError(f"not a market name: {part} (list markets as the exchange spells them, such as BTC, or write `all` on its own)")
                     if market.upper() in seen:
                         notes.append(f"markets: '{part}' is listed twice; counted once")
                         continue

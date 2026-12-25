@@ -38,7 +38,7 @@ Interview the user, one question at a time, then write `/workspace/trading-desk/
 
 - network: testnet            # testnet | mainnet
 - account: 0xabc...def        # the account the API wallet acts for
-- equity basis: marginSummary.accountValue from clearinghouseState, read live
+- equity basis: marginSummary.accountValue from clearinghouseState, read live   # unified account: the USDC `total`
 - max risk per trade: 0.5% of equity      # loss if the stop is hit
 - max total open risk: 2% of equity       # positions plus reserved risk for pending entries
 - max leverage per market: 3x             # never above the exchange max, and never above this
@@ -61,7 +61,7 @@ Inputs you need before you start: entry price, stop price, side, market, the cur
 
 ### 2.1 Read live state (never from memory)
 
-- Account: `clearinghouseState` for equity (`marginSummary.accountValue`), free margin (`accountValue - totalMarginUsed`), positions (`assetPositions[].position`: `coin`, `szi`, `entryPx`, `leverage`, `liquidationPx`, `marginUsed`, `unrealizedPnl`) and open orders via `openOrders` / `frontendOpenOrders`, all repeated with `dex` for each HIP-3 dex the account uses; and `activeAssetData` for the market, whose `availableToTrade` (buy, sell) and `maxTradeSzs` are the exchange's own figures for what can be opened at the account's current leverage setting. Skill: `hyperliquid-account`.
+- Account: `clearinghouseState` for equity (`marginSummary.accountValue`) and free margin (`accountValue - totalMarginUsed`) in standard mode (a unified account takes both from `spotClearinghouseState`, see `hyperliquid-account`), positions (`assetPositions[].position`: `coin`, `szi`, `entryPx`, `leverage`, `liquidationPx`, `marginUsed`, `unrealizedPnl`) and open orders via `openOrders` / `frontendOpenOrders`, all repeated with `dex` for each HIP-3 dex the account uses; and `activeAssetData` for the market, whose `availableToTrade` (buy, sell) and `maxTradeSzs` are the exchange's own figures for what can be opened at the account's current leverage setting. Skill: `hyperliquid-account`.
 - Market: `meta` for the asset's `szDecimals`, `maxLeverage` and its margin table; `metaAndAssetCtxs` for mark and mid; `l2Book` depth from the Market Analyst's evidence. Skill: `hyperliquid-market-data`.
 - Day PnL: since 00:00 UTC, as a percentage of equity at the start of that day, from the day PnL command in `hyperliquid-account`. Not the change in account value, which transfers distort. No figure, or an unclear account mode, is `missing input` for new risk; it never blocks a reduce-only stop or exit.
 
@@ -140,7 +140,7 @@ PASS: the block in `agents/risk-manager.md` (inputs, sizing, leverage and tier, 
 
 From `clearinghouseState`, `openOrders`/`frontendOpenOrders`, `metaAndAssetCtxs`, on the main dex and every HIP-3 dex the account uses:
 
-- equity, free margin, `crossMaintenanceMarginUsed`, margin ratio (`crossMaintenanceMarginUsed / crossMarginSummary.accountValue`), and the distance from mark to `liquidationPx` per position in percent
+- equity, free margin, `crossMaintenanceMarginUsed`, margin ratio (`crossMaintenanceMarginUsed / crossMarginSummary.accountValue`, or the unified formula in `hyperliquid-account`), and the distance from mark to `liquidationPx` per position in percent
 - positions: coin, side, size, entry, mark, unrealised PnL, leverage and mode, margin used
 - open risk to stop per position, pending risk and margin by ticket, and the combined risk versus limits
 - protection: for each position, is there a reduce-only stop resting on the exchange (trigger order, `reduceOnly: true`, correct side, `oid` not listed in another open order's `children`, and either size at least the position size or a position-tied stop with `sz: 0.0` and `isPositionTpsl: true`, which closes the whole position)? If not: **unprotected**, flagged as an incident to the Desk Lead

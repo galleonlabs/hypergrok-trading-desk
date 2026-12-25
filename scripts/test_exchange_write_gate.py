@@ -206,6 +206,19 @@ class ExchangeWriteGateTest(unittest.TestCase):
             self.assertAsks(bash("bash send.sh", cwd=cwd))
             self.assertAsks(bash('bash "send.sh"', cwd=cwd))
 
+    def test_script_named_through_a_variable_asks(self):
+        with tempfile.TemporaryDirectory() as desk, patch.dict(os.environ, {"HYPERGROK_DESK_ROOT": desk}):
+            os.makedirs(os.path.join(desk, "tickets"))
+            with open(os.path.join(desk, "tickets", "send.py"), "w", encoding="utf-8") as handle:
+                handle.write("exchange.order('ETH', True, 0.1, 3000, {'limit': {'tif': 'Gtc'}})\n")
+            for command in ('python3 "$HYPERGROK_DESK_ROOT/tickets/send.py" --ticket HG-1', "python3 ${HYPERGROK_DESK_ROOT}/tickets/send.py",
+                            'cd "$HYPERGROK_DESK_ROOT" && python3 tickets/send.py'):
+                with self.subTest(command=command):
+                    self.assertAsks(bash(command))
+            shell = {**bash('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"'), "tool_name": "PowerShell"}
+            self.assertAsks(shell)
+            self.assertIsNone(gate.decide(bash('python3 "$HYPERGROK_UNSET_FIXTURE/tickets/send.py"')))
+
     def test_script_started_from_a_subshell_or_quoted_command_asks(self):
         with tempfile.TemporaryDirectory() as root:
             for folder in ("tickets", "my dir"):

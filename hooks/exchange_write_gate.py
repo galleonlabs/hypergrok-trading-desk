@@ -410,6 +410,8 @@ def candidate_paths(token, roots):
 
 
 def named_scripts(command, cwd):
+    # Otherwise "$HYPERGROK_DESK_ROOT/tickets/send.py" names no file and its order goes unseen.
+    command = os.path.expandvars(command)
     tokens = script_tokens(command)
     if len(tokens) > MAX_SCRIPTS:
         raise Unscanned(f"{len(tokens)} named scripts")
@@ -447,7 +449,7 @@ def decide(event):
         return None
     if tool == "PowerShell":
         # A backslash separates folders there and never escapes.
-        command = command.replace("\\", "/")
+        command = re.sub(r"\$env:", "$", command.replace("\\", "/"), flags=re.IGNORECASE)
     if "desk.md" in command.lower() and DESK_RECORD_WRITE_RE.search(command):
         return ask(
             "HyperGrok: this command may change desk.md, which holds any standing mandate. "

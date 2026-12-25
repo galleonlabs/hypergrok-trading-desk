@@ -53,7 +53,9 @@ All Bots share one cloud computer, one browser and one filesystem, so Bot names 
   watch/                              watch scripts and their logs
 ```
 
-Secrets never live in `/workspace`. The Hyperliquid API wallet key goes in through Grok Bot's secure secret store and is read from the environment by scripts; see `hyperliquid-setup`.
+These are Grok Bot's paths. On your own computer `/workspace` may not exist, and macOS will not let you create it: ask the user for a folder, set `HYPERGROK_DESK_ROOT` to it, and read `/workspace/trading-desk` in every skill and role as that folder. The checkout or plugin folder stands for `/workspace/hypergrok`.
+
+Secrets never live in either folder. The Hyperliquid API wallet key goes in through Grok Bot's secure secret store and is read from the environment by scripts; see `hyperliquid-setup`.
 
 ## Engagement levels
 

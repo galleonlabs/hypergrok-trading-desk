@@ -37,6 +37,8 @@ python3 scripts/opening_bell.py --coin ETH
 
 ## When you want to trade
 
+Choose a folder for the desk's own files, such as `~/trading-desk`, and set `HYPERGROK_DESK_ROOT` to its full path in the environment Claude Code starts with. The skills write that folder as `/workspace/trading-desk`, its path in Grok Bot.
+
 Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. If you write a standing mandate, the approval step becomes the mandate check, and runs nobody is watching (`claude -p` from your own scheduler, or `/loop`) may send inside it. Read the [risk statement and setup](STANDING_MANDATE.md) first.
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.

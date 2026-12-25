@@ -341,19 +341,22 @@ class OrderRoundingTest(unittest.TestCase):
         # Inject offline substitutes instead of importing an SDK or reading host secrets.
         tree.body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
         code = compile(tree, '<published readiness>', 'exec')
-        for role, acts_for, expiry, expected in (
-            ('agent', 'account', 1000001, True),
-            ('agent', 'account', 999999, False),
-            ('missing', 'account', 1000001, False),
-            ('agent', 'different-account', 1000001, False),
-            ('agent', 'account', None, False),
+        for role, acts_for, expiry, expected, mode, equity in (
+            ('agent', 'account', 1000001, True, 'default', '0.5'),
+            ('agent', 'account', 1000001, True, 'unifiedAccount', '1000'),
+            ('agent', 'account', 999999, False, 'default', '0.5'),
+            ('missing', 'account', 1000001, False, 'default', '0.5'),
+            ('agent', 'different-account', 1000001, False, 'default', '0.5'),
+            ('agent', 'account', None, False, 'default', '0.5'),
         ):
-            with self.subTest(role=role, account=acts_for, expiry=expiry):
+            with self.subTest(role=role, account=acts_for, expiry=expiry, mode=mode):
                 agents = [] if expiry is None else [{'address': 'agent', 'validUntil': expiry, 'name': 'desk'}]
                 info = SimpleNamespace(
                     user_role=lambda _: {'role': role, 'data': {'user': acts_for}},
                     extra_agents=lambda _: agents,
-                    user_state=lambda _: {'marginSummary': {'accountValue': '1000'}, 'assetPositions': []},
+                    user_state=lambda _: {'marginSummary': {'accountValue': '0.5'}, 'assetPositions': []},
+                    spot_user_state=lambda _: {'balances': [{'token': 150, 'total': '7'}, {'token': 0, 'total': '1000'}]},
+                    query_user_abstraction_state=lambda _: mode,
                 )
                 scope = dict(
                     os=SimpleNamespace(environ={'HYPERLIQUID_NETWORK': 'testnet',
@@ -364,9 +367,10 @@ class OrderRoundingTest(unittest.TestCase):
                     Info=lambda *args, **kwargs: info,
                     constants=SimpleNamespace(MAINNET_API_URL='mainnet-fixture', TESTNET_API_URL='testnet-fixture'),
                 )
-                with redirect_stdout(StringIO()):
+                with redirect_stdout(StringIO()) as output:
                     exec(code, scope)
                 self.assertEqual(scope['approved'], expected)
+                self.assertIn(f'mode={mode} account_value={equity} ', output.getvalue())
 
     def test_typescript_trigger_bounds(self):
         # Inspect the published grouped-order arguments without running a wallet or SDK.

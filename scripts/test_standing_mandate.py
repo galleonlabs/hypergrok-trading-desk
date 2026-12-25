@@ -109,7 +109,8 @@ class MandateTest(unittest.TestCase):
         self.assertTrue(self.evaluate(record(fields(markets="\n  - BTC\n  - ETH")))["in_force"])
         for value in ("*", "BTC, *", "BTC, all", "any market", "BTC ETH etc", "BTC/ETH", "BTC, ETH, not SOL", "BTC\n- longs only",
                       "BTC, ETH minus", "BTC short", "majors", "none", "BTC ETH NOT SOL", "BTC LONG ONLY", "BTC ETH minus SOL",
-                      "BTC\n- max 4 entries per day"):
+                      "BTC\n- max 4 entries per day", "BTC\n- paused", "BTC\nmax 4 entries per day", "BTC max 3x",
+                      "BTC ETH avoid SOL", "BTC, ETH NOT SOL", "BTC PAUSED", "btc", "BTC, " + "AB" * 32):
             with self.subTest(markets=value):
                 report = self.evaluate(record(fields(markets=value)))
                 self.assertEqual(self.status(report, "markets")["status"], "invalid")
@@ -191,7 +192,8 @@ class MandateTest(unittest.TestCase):
         for text in (record(fields()) + "\n---\n\n## Bots\n- network: mainnet\nWritten after the September review.\n",
                      record(fields(), heading="### Standing mandate") + "\n## Bots\n- network: mainnet\n",
                      record(fields(), heading="**Standing mandate**") + "\n## Bots\n- network: mainnet\n",
-                     record(fields()) + "\n# Notes\n- reviewed: yes\n"):
+                     record(fields()) + "\n# Notes\n- reviewed: yes\n",
+                     record(fields()) + "\n# API wallet\n- expires: 2027-03-01\n"):
             with self.subTest(text=text[-60:]):
                 report = self.evaluate(text)
                 self.assertTrue(report["in_force"], report["reasons"])
@@ -202,7 +204,7 @@ class MandateTest(unittest.TestCase):
         for heading in ("## Standing mandate", "**Standing mandate**", "Standing mandate:"):
             for line in ("expires (UTC): 2026-10-20", "expires 2026-10-20", "- valid until 2026-10-20", "- longs only", "REVOKED",
                          "- max 4 new entries per day", "| expires | 2026-10-20 |", "- [ ] expires: 2026-10-20", "Written after the review.",
-                         "### Optional\n- expires: 2026-10-20", "**Optional**\n- expires: 2026-10-20", "# my other limits\n- expires: 2026-10-20",
+                         "### Optional\n- expires: 2026-10-20", "**Optional**\n- expires: 2026-10-20", "# my other limits\n- expires: 2026-10-20", "# optional\n- longs only",
                          "## Optional limits\n- expires: 2026-10-20", "### expires: 2026-10-20"):
                 with self.subTest(heading=heading, line=line):
                     report = self.evaluate(record(bare, heading=heading) + "\n" + line + "\n")
@@ -219,6 +221,11 @@ class MandateTest(unittest.TestCase):
             with self.subTest(line=line):
                 text = record(fields(**{"expires": None, "max new entries per day": None})).replace(after, after + "\n" + line)
                 self.assertIn(line.lstrip("- "), self.evaluate(text)["reasons"][0])
+
+    def test_a_word_under_the_acknowledgement_is_shown(self):
+        report = self.evaluate(record(fields(expires=None)) + "PAUSED\n")
+        self.assertFalse(report["in_force"])
+        self.assertTrue(any("PAUSED" in note for note in report["notes"]))
 
     def test_no_refusal_echoes_a_key(self):
         bare_key = "ab" * 32
@@ -383,7 +390,7 @@ class MandateTest(unittest.TestCase):
                 report = self.evaluate(record(fields(expires=never)))
                 self.assertEqual(self.status(report, "expires")["status"], "absent")
                 self.assertTrue(report["in_force"])
-        for markets, parsed in (("BTC ETH", ["BTC", "ETH"]), ("BTC-PERP, ETH-perp", ["BTC", "ETH"]), ("BTC, ETH,", ["BTC", "ETH"]), ("BTC, btc", ["BTC"])):
+        for markets, parsed in (("BTC ETH", ["BTC", "ETH"]), ("BTC-PERP, ETH-perp", ["BTC", "ETH"]), ("BTC, ETH,", ["BTC", "ETH"]), ("BTC, BTC", ["BTC"]), ("kPEPE, 0G, xyz:TSLA, NOT,", ["kPEPE", "0G", "xyz:TSLA", "NOT"])):
             with self.subTest(markets=markets):
                 report = self.evaluate(record(fields(markets=markets)))
                 self.assertEqual(self.status(report, "markets")["value"], parsed)

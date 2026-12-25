@@ -154,13 +154,16 @@ acts_for_account = role.get("role") == "agent" and role.get("data", {}).get("use
 unexpired = named is not None and (named["validUntil"] or 0) > time.time() * 1000
 approved = acts_for_account and unexpired               # an unnamed agent is not listed, so its expiry cannot be checked
 state = info.user_state(account)
+mode = info.query_user_abstraction_state(account)       # a unified account keeps its balance on the spot side
+usdc = next((b["total"] for b in info.spot_user_state(account)["balances"] if b["token"] == 0), "0")
+account_value = usdc if mode == "unifiedAccount" else state["marginSummary"]["accountValue"]
 
 print(f"network={network} account={account}")
 print(f"api_wallet={agent_addr} role={role.get('role')} approved_for_account={approved}")
 for a in agents:
     if a["address"].lower() == agent_addr.lower():
         print(f"valid_until_ms={a.get('validUntil')} name={a.get('name')}")
-print(f"account_value={state['marginSummary']['accountValue']} positions={len(state['assetPositions'])}")
+print(f"mode={mode} account_value={account_value} positions={len(state['assetPositions'])}")
 ```
 
 Ready means: `role=agent`, `approved_for_account=True`, `validUntil` in the future, and `account_value` is what the user expects on this network. Anything else: stop and report which line disagrees. A wallet with `role=agent` and no `valid_until_ms` line has no name: have the user create a named one (4.1).

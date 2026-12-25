@@ -80,8 +80,8 @@ def dex_names(payload) -> list[str]:
     names = [""]
     for entry in payload[1:]:
         name = mapping(entry, "perpDexs entry").get("name")
-        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_-]*", name) or name in names:
-            raise ValueError("perpDexs names must be unique lowercase DEX names")
+        if not isinstance(name, str) or not re.fullmatch(r"[!-~]+", name) or name in names:
+            raise ValueError("perpDexs names must be unique, printable and without spaces")
         names.append(name)
     return names
 

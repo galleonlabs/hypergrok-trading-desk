@@ -43,7 +43,15 @@ hl "{\"type\":\"clearinghouseState\",\"user\":\"$ADDR\"}" | jq '{
 
 Python: `info.user_state(ADDR)`. `szi` is signed size; `leverage` is `{type: cross|isolated, value, rawUsd?}`; `crossMarginSummary` mirrors `marginSummary` for the cross portion. Margin ratio for a book check: `crossMaintenanceMarginUsed / crossMarginSummary.accountValue` (`marginSummary` also counts isolated margin).
 
-Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts: unified and portfolio-margin accounts show all balances and holds in `spotClearinghouseState`, and their per-DEX `clearinghouseState` is not meaningful by itself. Check the mode's documented collateral basis and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as universal free margin: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
+Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts: unified and portfolio-margin accounts show all balances and holds in `spotClearinghouseState`, and their per-DEX `clearinghouseState` is not meaningful by itself.
+
+**Unified account**, the mode Hyperliquid recommends for most users: work per collateral token (USDC for the main dex and `xyz`; `collateralToken` in that dex's `meta` for others).
+
+- Equity is that token's `total` in `spotClearinghouseState`. It already includes open PnL, so add nothing to it. `accountValue` can be a small fraction of it, and is near zero on a flat account.
+- Free margin is the smaller of `total - hold` and `activeAssetData`'s `availableToTrade` for the side being opened.
+- Margin ratio is `crossMaintenanceMarginUsed` added up over every dex that uses the token, divided by `total` minus the `marginUsed` of its isolated positions.
+
+For portfolio margin and DEX abstraction, check the mode's documented collateral basis and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as free margin in any other mode: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
 
 ## Spot balances
 
@@ -90,7 +98,7 @@ hl "{\"type\":\"userFunding\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq '.[
 hl "{\"type\":\"userNonFundingLedgerUpdates\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq '.[] | {time, type: .delta.type, delta}'
 ```
 
-Funding `usdc` is signed from the account's point of view. Ledger updates cover deposits, withdrawals, transfers, liquidations and vault flows. Python: `info.user_funding_history(ADDR, start_ms)`, `info.user_non_funding_ledger_updates(ADDR, start_ms)`.
+Funding `usdc` is signed from the account's point of view. Both reads return at most 500 rows, oldest first, and do not say when more are left: three markets held for a week already pass that. Repeat with `startTime` = the last `time` received until a page is short, and drop the repeated rows. Ledger updates cover deposits, withdrawals, transfers, liquidations and vault flows. Python: `info.user_funding_history(ADDR, start_ms)`, `info.user_non_funding_ledger_updates(ADDR, start_ms)`.
 
 ## Historical orders and TWAP fills
 

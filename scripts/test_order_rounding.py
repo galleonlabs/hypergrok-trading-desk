@@ -227,6 +227,20 @@ class PublishedSendsTest(unittest.TestCase):
                 sent, _, _ = run_published(block, scope)
         self.assertEqual((sent[0]['action']['reduceOnly'], sent[0]['action']['isBuy']), (True, False))
 
+    def test_an_added_stop_is_no_larger_than_its_ticket_or_the_position(self):
+        for size, expected in (('2.5', 0.51), ('-2.5', 0.51), ('0.3', 0.3)):
+            with self.subTest(size=size):
+                (payload,), _, _ = run_published(self.block('ticket_sz'), published_header(size=size))
+                self.assertEqual(payload['args'][1:3], (size.startswith('-'), expected))
+
+    def test_limit_prices_never_round_past_the_ticket(self):
+        for block, price in ((self.block('"3000"', '"Gtc"', 'exchange.order('), '3000'), (self.block('modify_order'), '2995'),
+                             (self.block('normalTpsl'), '3000')):
+            with self.subTest(price=price):
+                (payload,), _, _ = run_published(block.replace(f'"{price}"', f'"{price}.06"'), published_header())
+                sent = orders_in(payload)[0].get('limit_px') or payload['args'][4 if payload['name'] == 'modify_order' else 3]
+                self.assertEqual(sent, float(price))
+
     def test_only_an_answer_from_the_exchange_reads_as_a_rejection(self):
         reader, = [block for block in python_blocks('orders') if 'ACTION REJECTED' in block]
 

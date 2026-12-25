@@ -7,7 +7,7 @@ Cursor became the [Grok Build desktop app](https://grok.com/news/cursor-is-now-g
 Clone the reviewed release into the app's local plugin folder:
 
 ```bash
-git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git ~/.cursor/plugins/local/hypergrok
+git clone --depth 1 --branch v1.11.2 https://github.com/galleonlabs/hypergrok-trading-desk.git ~/.cursor/plugins/local/hypergrok
 ```
 
 Restart the app or run **Developer: Reload Window**, then check the skills, roles and rule under **Customize**. On an Enterprise plan, an admin must allow local plugins. These steps follow the [plugin documentation](https://docs.grok.com/build/agents-window/plugins) and have not been tested in the app. The plugin is also listed on [cursor.directory](https://cursor.directory/plugins/hypergrok).

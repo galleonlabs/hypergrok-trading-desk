@@ -14,7 +14,7 @@ Trading requires your own Hyperliquid API wallet, which cannot withdraw funds. B
 ## Try it now, no keys
 
 ```bash
-git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone --depth 1 --branch v1.11.2 https://github.com/galleonlabs/hypergrok-trading-desk.git
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
@@ -39,7 +39,7 @@ Recorded on 13 December 2026 at 17:59 UTC. The 25 bp band uses a coarser order b
 
 **Grok Bot.** Paste this into your Bot to start from the reviewed release:
 
-> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.1/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.1/SETUP.md for the complete runbook, and finish with its evidence receipt.
+> Set up the HyperGrok trading desk from https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.2/skills/hypergrok-bootstrap/SKILL.md. Follow the bootstrap skill, use https://github.com/galleonlabs/hypergrok-trading-desk/blob/v1.11.2/SETUP.md for the complete runbook, and finish with its evidence receipt.
 
 The Desk Lead rings the Opening Bell, installs the skills, builds the team and returns a receipt of what it verified. Setup is read-only. The desk starts in research mode; add a testnet API wallet to practise with play money, and a mainnet one when you decide to trade. [Setup runbook](SETUP.md)
 
@@ -71,7 +71,7 @@ npm exec --package=skills@1.11.0 -- skills add galleonlabs/hypergrok-trading-des
 As an npm resource package:
 
 ```bash
-npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.11.1
+npm install --save-exact --ignore-scripts hypergrok-trading-desk@1.11.2
 python3 node_modules/hypergrok-trading-desk/scripts/desk_doctor.py --offline
 ```
 

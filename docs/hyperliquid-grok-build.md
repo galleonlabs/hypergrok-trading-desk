@@ -7,7 +7,7 @@ HyperGrok turns the Grok Build terminal (`grok`) into a Hyperliquid trading desk
 Install the reviewed release:
 
 ```bash
-grok plugin install galleonlabs/hypergrok-trading-desk@v1.11.1 --trust
+grok plugin install galleonlabs/hypergrok-trading-desk@v1.11.2 --trust
 ```
 
 Or register this repository's Grok marketplace, which pins the same release, and install by name:
@@ -33,7 +33,7 @@ The desk rules in `rules/` are not a Grok Build plugin component, and the Claude
 Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid's public `/info` endpoint, with no wallet or account. The same read works from a terminal:
 
 ```bash
-git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone --depth 1 --branch v1.11.2 https://github.com/galleonlabs/hypergrok-trading-desk.git
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```

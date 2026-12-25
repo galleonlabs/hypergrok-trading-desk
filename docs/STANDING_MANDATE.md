@@ -80,6 +80,8 @@ authority: standing mandate 2026-11-16 sha 3f1c0a9b2d4e6f70
 mandate check: network testnet ok | account 0xabc...def ok | market ETH in [BTC, ETH] ok | risk 0.48% <= 0.5% ok | open risk after 1.2% <= 1.5% ok | leverage 3x <= 3x ok | entries today 2 of 4 ok | day pnl -0.4% above -2% ok | expires 2026-12-16 ok
 ```
 
+A cancel of a resting entry, or a reduce-only stop for a position or part that has none, shows `n/a, reduces risk` for risk, open risk, leverage, entries today and day PnL, so a limit that is used up never blocks it.
+
 `sha` is the fingerprint that `scripts/standing_mandate.py` prints. If the block changes, the fingerprint changes. The desk re-reads the block before every ticket and applies the new values. A ticket checked against the old values is checked again before it is sent.
 
 ## Never covered by a mandate

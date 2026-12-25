@@ -431,14 +431,14 @@ def fill_variables(command):
 
 
 def named_scripts(command, cwd):
-    command = fill_variables(command)
-    tokens = script_tokens(command)
-    if len(tokens) > MAX_SCRIPTS:
-        raise Unscanned(f"{len(tokens)} named scripts")
-    roots = directory_roots(command, cwd)
     seen = set()
-    for token in tokens:
-        for path in candidate_paths(token, roots):
+    # Read the command as written too: the shell's own value of a variable can differ from this one.
+    for text in dict.fromkeys((command, fill_variables(command))):
+        tokens = script_tokens(text)
+        if len(tokens) > MAX_SCRIPTS:
+            raise Unscanned(f"{len(tokens)} named scripts")
+        roots = directory_roots(text, cwd)
+        for token, path in ((token, path) for token in tokens for path in candidate_paths(token, roots)):
             if path in seen:
                 continue
             seen.add(path)

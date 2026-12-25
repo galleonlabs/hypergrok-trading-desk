@@ -225,6 +225,16 @@ class ExchangeWriteGateTest(unittest.TestCase):
                 with self.subTest(command=command):
                     self.assertAsks({**bash(command), "tool_name": "PowerShell"})
             self.assertIsNone(gate.decide(bash('python3 "$DESK_FIXTURE/tickets/send.py"')))
+        with tempfile.TemporaryDirectory() as cwd, patch.dict(os.environ, {"DESK_FIXTURE": "/elsewhere"}):
+            for name in (os.path.join("tickets", "send.py"), "$DESK_FIXTURE.py"):
+                path = os.path.join(cwd, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("exchange.order('ETH', True, 0.1, 3000, {'limit': {'tif': 'Gtc'}})\n")
+            for command in ('cd "$DESK_FIXTURE" && cd tickets && python3 send.py', "python3 '$DESK_FIXTURE.py'",
+                            f'D={cwd}; cd "$D" && cd tickets && python3 send.py; D=/elsewhere'):
+                with self.subTest(command=command):
+                    self.assertAsks(bash(command, cwd=cwd))
         with patch.dict(os.environ, {"DESK_FIXTURE": "C:\\Users\\me"}):
             self.assertEqual(gate.fill_variables("python $DESK_FIXTURE/send.py"), "python C:/Users/me/send.py")
 

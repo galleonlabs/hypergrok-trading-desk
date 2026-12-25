@@ -18,12 +18,12 @@
     "hypergrok-bootstrap"
   ],
   "skills": [
-    {"name": "desk-execution-protocol", "path": "skills/desk-execution-protocol/SKILL.md", "sha256": "65e7b82680d7701d6879fccaa478579548f4c2c03ddd8396ae84d3330c1c77e4"},
-    {"name": "desk-incident-response", "path": "skills/desk-incident-response/SKILL.md", "sha256": "edb5e9b35c8e60dc4ef63c24af08aea4611945af14b58956c7840ef477b7ac64"},
+    {"name": "desk-execution-protocol", "path": "skills/desk-execution-protocol/SKILL.md", "sha256": "d2c64522a11cf48bcd0a54b413815d9d6a4027935bdf295aab3e94a8cc6646dd"},
+    {"name": "desk-incident-response", "path": "skills/desk-incident-response/SKILL.md", "sha256": "af4e2c2cbbf7cc7aa26196ac4ce611cdd7ae167121f58a87432662d226104944"},
     {"name": "desk-monitoring", "path": "skills/desk-monitoring/SKILL.md", "sha256": "6077ea4ed282bd32ba692eee3d19f79af0ed2946ef26e4163f04c733ddf14b24"},
     {"name": "desk-operating-model", "path": "skills/desk-operating-model/SKILL.md", "sha256": "52dec36522f390ef8144e0c54203035ececde8dfe0fa490f7195330f0186ac45"},
     {"name": "desk-post-trade-review", "path": "skills/desk-post-trade-review/SKILL.md", "sha256": "dd46e3461e4c2e3671e7faa9f32b27d0593e200243b2bfbb856603701c8ca7e9"},
-    {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "8f24813e36421bbe6096f645830900acba54a27fc8d70ace3707a6641fb801a4"},
+    {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "01919650983bc179157aa89bfaf7a1451d59a6fea1a49439e23a95761251edd0"},
     {"name": "desk-strategy-lab", "path": "skills/desk-strategy-lab/SKILL.md", "sha256": "a48c61094825d6ed368cd14533ee2158543d19365faf87d95806e90353f4c37b"},
     {"name": "desk-trade-lifecycle", "path": "skills/desk-trade-lifecycle/SKILL.md", "sha256": "898bf8975ab9d8b9e7a1d9e809dfe8525c6eb7b3492993cb80d7e52356332ac0"},
     {"name": "hypergrok-bootstrap", "path": "skills/hypergrok-bootstrap/SKILL.md", "sha256": "5a2428f4d4c6ba60b09fcfba57212a308ee8ed4a6abd88767d822f2c39e0b336"},

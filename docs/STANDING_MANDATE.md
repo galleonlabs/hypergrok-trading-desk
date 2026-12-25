@@ -49,19 +49,19 @@ For mainnet, write `mainnet` both in `network` and in the acknowledgement senten
 | --- | --- | --- |
 | `network` | yes | `mainnet` or `testnet`. The mandate covers that network only. |
 | `account` | yes | The 0x account the API wallet trades for. Writes for any other account need approval by id. |
-| `markets` | yes | A list such as `BTC, ETH, xyz:TSLA, @107`, or `all` on its own. `*` and mixed forms are invalid. |
+| `markets` | yes | A list spelled as the exchange spells it, such as `BTC, ETH, xyz:TSLA, @107`, or `all` on its own. `*` and mixed forms are invalid. |
 | `max risk per trade` | yes | Loss to the stressed stop, as a percentage of equity. |
 | `max total open risk` | yes | Open positions plus pending entries, as a percentage of equity. |
 | `max leverage` | yes | A whole number such as `3x`. The exchange's market and tier maximum still applies. |
 | `daily loss stop` | yes | A negative percentage of start-of-day equity. Reaching it suspends the mandate until 00:00 UTC. |
 | `max new entries per day` | no | New positions or adds per UTC day. Without it, entries are limited only by the risk fields. |
 | `written` | yes | The date you wrote the block, `YYYY-MM-DD`, not later than today in UTC. |
-| `expires` | no | The last UTC day the mandate is in force. There is no maximum. |
+| `expires` | no | The last UTC day the mandate is in force, as a date without a time. There is no maximum. |
 | `acknowledgement` | yes | The sentence above with your network. Case, spacing, line wrapping, surrounding quotes and the final full stop do not matter; the words do. |
 
 The limits are your own. Without a mandate, the desk ceilings in `desk-risk-limits` section 0 stay the defaults: 2% per trade, 6% total open risk, 20x and a -10% daily loss stop. A mandate may set values above them. The validator marks any value above a default but does not reject it. The default ceilings still cap `risk-limits.md` and every ticket you approve by id.
 
-For a ticket placed under the mandate, these fields replace the matching settings in `risk-limits.md`: per-trade risk, total open risk, leverage, daily loss stop and allowed markets. Its other settings still apply: position count, correlated clusters, slippage tolerance, mandatory stops and the unprotected-position deadline.
+For a ticket placed under the mandate, these fields replace the matching settings in `risk-limits.md`: per-trade risk, total open risk, leverage, daily loss stop and allowed markets. Its other settings still apply: position count, correlated clusters, slippage tolerance and mandatory stops. So does the unprotected-position deadline in `desk.md`.
 
 ## What a mandate does not relax
 
@@ -80,6 +80,8 @@ authority: standing mandate 2026-11-16 sha 3f1c0a9b2d4e6f70
 mandate check: network testnet ok | account 0xabc...def ok | market ETH in [BTC, ETH] ok | risk 0.48% <= 0.5% ok | open risk after 1.2% <= 1.5% ok | leverage 3x <= 3x ok | entries today 2 of 4 ok | day pnl -0.4% above -2% ok | expires 2026-12-16 ok
 ```
 
+A cancel of a resting entry, or a reduce-only stop for a position or part that has none, shows `n/a, reduces risk` for risk, open risk, leverage, entries today and day PnL, so a limit that is used up never blocks it.
+
 `sha` is the fingerprint that `scripts/standing_mandate.py` prints. If the block changes, the fingerprint changes. The desk re-reads the block before every ticket and applies the new values. A ticket checked against the old values is checked again before it is sent.
 
 ## Never covered by a mandate
@@ -96,15 +98,15 @@ These always need approval by ticket id, or stay in the Hyperliquid app with you
 
 ## Suspension, alerts and revocation
 
-- **Daily loss stop.** When the day's loss reaches the mandate's `daily loss stop`, the Risk Manager suspends the mandate for the rest of the UTC day and alerts you. The Trade Reviewer journals `HH:MM UTC  mandate suspended  mandate <written>  reason daily-loss-stop` in `journal/YYYY-MM-DD.md`. The validator and the Claude Code hook read that line, so a rewritten block cannot lift the suspension before 00:00 UTC. Deleting the journal line would lift it; the desk never edits past journal lines, but the check cannot tell who removed one (see below). Until then, every new send needs approval by id. Exits and protective stops follow the normal rules.
+- **Daily loss stop.** When the day's loss reaches the mandate's `daily loss stop`, the Risk Manager stops new entries, has any resting entry the desk placed cancelled, then suspends the mandate for the rest of the UTC day and alerts you. The Trade Reviewer journals `HH:MM UTC  mandate suspended  mandate <written>  reason daily-loss-stop` in `journal/YYYY-MM-DD.md`, named by the UTC date, and reruns the validator, which must say `suspended`. The validator and the Claude Code hook read that line, so a rewritten block cannot lift the suspension before 00:00 UTC. Deleting the journal line would lift it; the desk never edits past journal lines, but the check cannot tell who removed one (see below). Until then, every new send needs approval by id. Exits and protective stops follow the normal rules.
 - **Position without a resting stop, rejected order or stale data.** The desk alerts you and handles that ticket safely, but the mandate stays in force. A position without a stop gets a protective reduce-only stop at priority. A rejected order voids its ticket, and any fix is a new ticket, never a tweak-and-resend. Stale or unreadable account or market data makes that ticket a REJECT for `missing input`. An unknown send result follows `desk-incident-response` playbook A and is never resent.
 - **Edits.** Changing the block does not suspend it. The desk re-reads it before each ticket and applies the new values.
 - **Expiry.** If you wrote `expires`, the mandate ends after that UTC day.
 - **Revoke.** Delete the block, or write the line `standing mandate: revoked` anywhere in `desk.md`. Either takes effect on the next check, before the next send. A revoke line overrides any block.
 
-Ordinary formatting is accepted, and the validator lists each reading it made. That covers `-`, `+`, numbered or no bullets, bold keys, a bold or colon-ended heading, a blockquote, `.5%`, `0,5%` or `0.5 percent`, a daily loss stop written as `-2`, `2%` or `-2% of equity`, leverage as `x3` or `3.0x`, dates such as `2026/11/16`, `16 Nov 2026` or an ISO datetime (converted to UTC), `expires: never`, space-separated markets, `BTC-PERP`, spot indexes such as `@107` and a trailing comma. A value may wrap onto following lines, indented or not, until the next field, a blank line or a heading. Common synonyms such as `expiry` or `max entries per day` are read as the canonical field.
+Ordinary formatting is accepted, and the validator lists each reading it made. That covers `-`, `+`, numbered or no bullets, bold keys, a bold or colon-ended heading, a blockquote, `.5%`, `0,5%` or `0.5 percent`, a daily loss stop written as `-2`, `2%` or `-2% of equity`, leverage as `x3` or `3.0x`, dates such as `2026/11/16`, `16 Nov 2026` or, in `written` only, an ISO datetime (converted to UTC), `expires: never`, markets separated only by spaces, `BTC-PERP`, spot indexes such as `@107` and a trailing comma. A value may wrap onto following lines, indented or not, until the next field, a blank line or a heading. Text after ` #` that follows a value is a comment and is ignored, except in the acknowledgement. Common synonyms such as `expiry` or `max entries per day` are read as the canonical field.
 
-It treats these as no mandate and names what failed: a block with a required field missing or a value it cannot read without guessing (a bare `0.5` risk, a numeric day/month date such as `11/16/2026`, `3.5x`, `*`); an unknown field, so a misspelled limit is never silently dropped; a block that appears twice; and a block beside `standing mandate: none`. A block inside an HTML comment is ignored. Any line that mentions both "standing mandate" and "revoked", in any markdown form and even inside a comment, revokes.
+It treats these as no mandate and names what failed: a block with a required field missing or a value it cannot read without guessing (a bare `0.5` risk, a time in `expires`, a numeric day/month date such as `11/16/2026`, `3.5x`, `*`); an unknown field, or any line in the block that is not a field, such as `expires (UTC): 2026-12-16`, `longs only`, a note or a subheading, so a limit you wrote is never silently dropped; words in `markets` that are not markets, such as `not SOL`, `longs only` or a lower-case `btc`; a block that appears twice; and a block beside `standing mandate: none`. The block runs to the next `#` heading of the same or a higher level (`#` or `##` if you wrote the mandate's own heading in bold or with a colon), so keep notes under a heading of their own. Anything inside an HTML comment is ignored. Any line that mentions both "standing mandate" and "revoked", in any markdown form and even inside a comment, revokes.
 
 HyperGrok sends no notifications. In an unattended run, an alert is the run's output and the journal entry. If you want to be paged, have your scheduler surface the run output.
 

@@ -3,7 +3,7 @@ name: hyperliquid-orders
 description: Place, cancel and modify Hyperliquid orders correctly from the desk computer - limit and IOC (market-style) orders, take-profit and stop-loss trigger orders with grouping, client order ids, reduce-only, batch actions, price and size rounding, and how to read every response status; trailing stops, TWAP, scale, outcome, priority-fee and builder orders are in hyperliquid-advanced. Write path - Execution Trader only, on an approved ticket. Use for any order action and for reconciling by cloid.
 license: MIT
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -11,7 +11,7 @@ metadata:
 
 # Hyperliquid orders
 
-Everything here ends in a signed request to `/exchange`. On this desk only the Execution Trader runs it, only on a ticket with a Risk PASS and the user's approval by id, or a passing check against a valid [standing mandate](../../docs/STANDING_MANDATE.md) where the runtime honours one, and only once per approval or check (`desk-execution-protocol`). Reads used for reconciliation are in `hyperliquid-account`.
+Everything here ends in a signed request to `/exchange`. On this desk only the Execution Trader runs it, only on a ticket with a Risk PASS and the user's approval by id, a standing approval in `desk.md` that covers it, or a passing check against a valid [standing mandate](../../docs/STANDING_MANDATE.md) where the runtime honours one, and only once per approval or check (`desk-execution-protocol`). Reads used for reconciliation are in `hyperliquid-account`.
 
 ## Concepts you must get right
 
@@ -30,7 +30,7 @@ Everything here ends in a signed request to `/exchange`. On this desk only the E
 
 ## Python (official SDK, `hyperliquid-python-sdk`)
 
-Common header for every snippet below (network, account, key loader, rounding helpers):
+Common header for every snippet below (network, account, key loader, send deadline, rounding helpers). `set_deadline()` is one fixed time, so call it again right before each send. A send under a standing approval has no ticket expiry; use a minute from now. The client refuses an action without a live deadline, and prints the signed nonce and deadline before the request leaves; copy both to the proposal file. An exception after that line is an unknown result (`desk-execution-protocol`).
 
 ```python
 import os, secrets
@@ -39,6 +39,7 @@ import eth_account
 from hyperliquid.exchange import Exchange
 from hyperliquid.info import Info
 from hyperliquid.utils import constants
+from hyperliquid.utils.signing import get_timestamp_ms
 from hyperliquid.utils.types import Cloid
 
 def load_key():
@@ -55,8 +56,19 @@ NETWORK = os.environ.get("HYPERLIQUID_NETWORK", "testnet")
 BASE = constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL
 ACCOUNT = os.environ["HYPERLIQUID_ACCOUNT_ADDRESS"]           # main account the API wallet acts for
 
-info = Info(BASE, skip_ws=True)
-exchange = Exchange(eth_account.Account.from_key(load_key()), BASE, account_address=ACCOUNT)
+TICKET_EXPIRY_MS = 0                                          # the approved ticket's expiry, unix ms; 0 refuses every send
+info = Info(BASE, skip_ws=True, timeout=15)                   # the SDK waits forever without a timeout
+exchange = Exchange(eth_account.Account.from_key(load_key()), BASE, account_address=ACCOUNT, timeout=15)
+
+def set_deadline():                                           # a minute from now, never past the ticket's expiry
+    exchange.set_expires_after(min(get_timestamp_ms() + 60_000, TICKET_EXPIRY_MS))
+def post_with_deadline(path, payload, post=exchange.post):
+    nonce, deadline = payload["nonce"], payload["expiresAfter"] or 0
+    if deadline <= nonce:
+        raise SystemExit("not sent: no live deadline - check TICKET_EXPIRY_MS and call set_deadline() right before the send")
+    print("nonce", nonce, "expiresAfter", deadline, flush=True)
+    return post(path, payload)
+exchange.post = post_with_deadline
 
 SZ_DECIMALS = {a["name"]: a["szDecimals"] for a in info.meta()["universe"]}
 
@@ -99,11 +111,11 @@ def new_cloid():
 ### Resting limit order (Gtc)
 
 ```python
-coin, is_buy, sz, px = "ETH", True, round_sz("ETH", 0.51), round_px("ETH", 3000)
+coin, is_buy, sz = "ETH", True, round_sz("ETH", 0.51)
+px = bounded_px(coin, "3000", 0, is_buy)           # rounds toward the safe side of the ticket price
 assert sz * px >= 10, "below 10 USD minimum order value"
-cloid = new_cloid()
-print("cloid", cloid.to_raw())                     # write this to the proposal file BEFORE sending
-res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=cloid)
+cloid = new_cloid(); print("cloid", cloid.to_raw())   # write this to the proposal file BEFORE sending
+set_deadline(); res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=cloid)
 print(res)
 ```
 
@@ -114,7 +126,7 @@ coin, is_buy, sz, slippage = "ETH", True, round_sz("ETH", 0.51), 0.002      # 20
 mid = info.all_mids()[coin]
 px = bounded_px(coin, mid, slippage, is_buy)
 cloid = new_cloid(); print("cloid", cloid.to_raw(), "bound px", px)
-res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Ioc"}}, reduce_only=False, cloid=cloid)
+set_deadline(); res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Ioc"}}, reduce_only=False, cloid=cloid)
 print(res)   # not exchange.market_open: its 5% default and nearest rounding can widen the approved bound
 ```
 
@@ -125,42 +137,45 @@ Rounding must tighten an approved bound: buy prices round down, sell prices roun
 ```python
 coin, sz = "ETH", round_sz("ETH", 0.51)
 bound_tp, bound_sl = 0.01, 0.05                                   # worst-acceptable price after trigger (desk defaults)
-entry, tp, sl = round_px(coin, 3000), round_px(coin, 3090), round_px(coin, 2900)
+entry, tp, sl = bounded_px(coin, "3000", 0, True), round_px(coin, 3090), round_px(coin, 2900)
 tp_px, sl_px = bounded_px(coin, tp, bound_tp, False), bounded_px(coin, sl, bound_sl, False)   # sells: p below trigger
 c_entry, c_tp, c_sl = new_cloid(), new_cloid(), new_cloid()
+print("cloids", c_entry.to_raw(), c_tp.to_raw(), c_sl.to_raw())
 orders = [
   {"coin": coin, "is_buy": True,  "sz": sz, "limit_px": entry, "order_type": {"limit": {"tif": "Gtc"}}, "reduce_only": False, "cloid": c_entry},
   {"coin": coin, "is_buy": False, "sz": sz, "limit_px": tp_px, "order_type": {"trigger": {"triggerPx": tp, "isMarket": True, "tpsl": "tp"}}, "reduce_only": True, "cloid": c_tp},
   {"coin": coin, "is_buy": False, "sz": sz, "limit_px": sl_px, "order_type": {"trigger": {"triggerPx": sl, "isMarket": True, "tpsl": "sl"}}, "reduce_only": True, "cloid": c_sl},
 ]
-res = exchange.bulk_orders(orders, grouping="normalTpsl")   # entry + children as one-cancels-other
+set_deadline(); res = exchange.bulk_orders(orders, grouping="normalTpsl")   # entry + children as one-cancels-other
 print(res)
 ```
 
-Sell-side entries mirror this: `is_buy=False`, TP trigger below entry, SL trigger above, children `is_buy=True` with `p` **above** their triggers.
+Sell-side entries mirror this: `is_buy=False`, TP trigger below entry, SL trigger above, children `is_buy=True` with `p` **above** their triggers. Flip the `True` or `False` in every `bounded_px` call too; it decides which way the price rounds.
 
 The children come back as `waitingForFill` while the entry rests; they are placed once the entry fills (fully, or partially followed by a margin cancel), cancelled if the entry is cancelled, and when one child fills the sibling is cancelled (`siblingFilledCanceled`). Cancelling a partially filled entry cancels the children too; protect the filled part with a separate stop.
 
 ### Stop-loss on an existing position
 
 ```python
-coin, bound = "ETH", 0.05                        # 5% worst-acceptable bound for a stop-loss
+coin, bound, ticket_sz = "ETH", 0.05, "0.51"     # 5% bound; the ticket's size: the part no active stop covers, or all of it when replacing the old stop
 pos = next(p["position"] for p in info.user_state(ACCOUNT)["assetPositions"] if p["position"]["coin"] == coin)
 szi = Decimal(pos["szi"])                        # preserve the exchange's decimal size
-sz, is_buy_close = round_sz(coin, abs(szi)), szi < 0
+sz, is_buy_close = round_sz(coin, min(Decimal(ticket_sz), abs(szi))), szi < 0
 trigger = round_px(coin, 2900)
 worst = bounded_px(coin, trigger, bound, is_buy_close)
-res = exchange.order(coin, is_buy_close, sz, worst,
-                     {"trigger": {"triggerPx": trigger, "isMarket": True, "tpsl": "sl"}},
-                     reduce_only=True, cloid=new_cloid())
+cloid = new_cloid(); print("cloid", cloid.to_raw(), "trigger", trigger, "bound", worst)
+set_deadline(); res = exchange.order(coin, is_buy_close, sz, worst,
+                                     {"trigger": {"triggerPx": trigger, "isMarket": True, "tpsl": "sl"}},
+                                     reduce_only=True, cloid=cloid)
 print(res)
 ```
 
-This is a standalone reduce-only trigger (`grouping="na"`, as in the official SDK example) with a fixed size: after a partial fill, an add or a reduce, place a new stop for the actual size and then cancel the old one. The alternative is the app's position-tied form: the same trigger with `sz=0` submitted via `bulk_orders([...], grouping="positionTpsl")`, which closes whatever the position is when it fires (`frontendOpenOrders` shows it as `sz: "0.0"`, `isPositionTpsl: true`). Rehearse the size-0 form on testnet before using it on mainnet.
+This is a standalone reduce-only trigger (`grouping="na"`, as in the official SDK example) with a fixed size: after an add or a partial close, place a new stop for the actual size and then cancel the old one. The alternative is the app's position-tied form: the same trigger with `sz=0` submitted via `bulk_orders([...], grouping="positionTpsl")`, which closes whatever the position is when it fires (`frontendOpenOrders` shows it as `sz: "0.0"`, `isPositionTpsl: true`). Rehearse the size-0 form on testnet before using it on mainnet.
 
 ### Cancel
 
 ```python
+set_deadline()   # then ONE of these
 exchange.cancel("ETH", oid)                                    # by exchange order id
 exchange.cancel_by_cloid("ETH", Cloid.from_str("0x..."))       # by client order id
 exchange.bulk_cancel([{"coin": "ETH", "oid": 1}, {"coin": "BTC", "oid": 2}])
@@ -174,27 +189,29 @@ Cancel-all-for-account does not exist as one action; list `open_orders(ACCOUNT)`
 ```python
 # Modify = cancel the resting order and place the new one in one action (the SDK sends batchModify).
 # oid may be an int or a Cloid. The replacement gets a NEW oid; pass a fresh cloid and record it.
-res = exchange.modify_order(oid, "ETH", True, round_sz("ETH", 0.51), round_px("ETH", 2995),
-                            {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=new_cloid())
+cloid = new_cloid(); print("cloid", cloid.to_raw())
+set_deadline(); res = exchange.modify_order(oid, "ETH", True, round_sz("ETH", 0.51), bounded_px("ETH", "2995", 0, True),
+                                            {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=cloid)
 print(res)   # statuses like an order response: resting / filled / error
 ```
 
-Without the raw `always_place` flag (which the SDK's `modify_order` never sets and the desk does not use), the replacement **must be a non-trigger order that will rest** - `Alo`, or a `Gtc` that would not execute immediately, whose tif the exchange then overrides to `Alo`. So `modify` is for moving or resizing a resting limit order. **Stops and take-profits cannot be modified**: place the new trigger order first, confirm it is resting, then cancel the old one, so the position is never unprotected. If the original order was already filled or cancelled, the modify fails and nothing new is placed.
+Without the raw `always_place` flag (which the SDK's `modify_order` never sets and the desk does not use), the replacement **must be a non-trigger order that will rest** - `Alo`, or a `Gtc` that would not execute immediately, whose tif the exchange then overrides to `Alo`. So `modify` is for moving or resizing a resting limit order. **Stops and take-profits cannot be modified**: place the new trigger order first, confirm it is resting, then cancel the old one, so the position is never unprotected. If the original order was already filled or cancelled, the modify fails and nothing new is placed. **Do not modify an entry that has an attached stop or take-profit**: what happens to them is not documented. Give any filled part its own stop, cancel the entry, confirm it is gone and check for fills, then send a new `normalTpsl` ticket for the rest.
 
 ### Read the response
 
 ```python
-if res.get("status") == "ok":
-    for st in res["response"]["data"]["statuses"]:
-        if "resting" in st:      print("resting oid", st["resting"]["oid"])
-        elif "filled" in st:     print("filled", st["filled"]["totalSz"], "@", st["filled"]["avgPx"], "oid", st["filled"]["oid"])
-        elif st in ("waitingForTrigger", "waitingForFill"): print(st)
-        elif "error" in st:      print("REJECTED:", st["error"])
-else:
-    print("ACTION REJECTED:", res.get("response"))
+answered = isinstance(res, dict) and res.get("status") == "ok"
+default = ["success"] if answered and res["response"].get("type") == "default" else [res]   # leverage and noop replies carry no statuses
+for st in (res["response"].get("data", {}).get("statuses") or default) if answered else []:
+    if "resting" in st:      print("resting oid", st["resting"]["oid"])
+    elif "filled" in st:     print("filled", st["filled"]["totalSz"], "@", st["filled"]["avgPx"], "oid", st["filled"]["oid"])
+    elif st in ("waitingForTrigger", "waitingForFill", "success"): print(st)
+    elif "error" in st:      print("REJECTED:", st["error"])
+    else:                    print("UNKNOWN STATUS, do not resend:", st)
+if not answered: print("ACTION REJECTED:" if isinstance(res, dict) and res.get("status") == "err" else "UNKNOWN RESULT, do not resend:", res)
 ```
 
-Then reconcile: `info.query_order_by_cloid(ACCOUNT, cloid)`, `info.open_orders(ACCOUNT)`, `info.user_fills(ACCOUNT)`, `info.user_state(ACCOUNT)` (`hyperliquid-account`).
+Trailing-stop and TWAP replies have their own shapes (`hyperliquid-advanced`). Then reconcile: `info.query_order_by_cloid(ACCOUNT, cloid)`, `info.open_orders(ACCOUNT)`, `info.user_fills(ACCOUNT)`, `info.user_state(ACCOUNT)` (`hyperliquid-account`).
 
 ## TypeScript (`@nktkas/hyperliquid`)
 
@@ -209,10 +226,17 @@ const isTestnet = (process.env.HYPERLIQUID_NETWORK ?? "testnet") !== "mainnet";
 const transport = new HttpTransport({ isTestnet });                 // network lives on the transport
 const info = new InfoClient({ transport });
 const wallet = privateKeyToAccount(process.env.HYPERLIQUID_PRIVATE_KEY as `0x${string}`);
-const exchange = new ExchangeClient({ transport, wallet });
+const ticketExpiryMs = 0;                                          // the approved ticket's expiry, unix ms; 0 refuses every send
+const defaultExpiresAfter = () => {                                // runs for every send: a minute, never past the ticket
+  const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);
+  if (deadline <= Date.now()) throw new Error("not sent: ticketExpiryMs is unset or has passed");
+  console.log("expiresAfter", deadline); return deadline;
+};
+const nonceManager = () => { const nonce = Date.now(); console.log("nonce", nonce); return nonce; };
+const exchange = new ExchangeClient({ transport, wallet, defaultExpiresAfter, nonceManager });
 const conv = await SymbolConverter.create({ transport });
 const a = conv.getAssetId("ETH")!, szDec = conv.getSzDecimals("ETH")!;
-const cloid = ("0x" + randomBytes(16).toString("hex")) as `0x${string}`;
+const newCloid = () => ("0x" + randomBytes(16).toString("hex")) as `0x${string}`;   // one per order, never reused
 
 // Directional price rounding for an approved reference and fractional slippage.
 // Integer prices are valid even when they have more than five significant figures.
@@ -229,7 +253,8 @@ function boundedPrice(reference: string, slippage: string, isBuy: boolean, szDec
   return rounded.toFixed(-exponent);
 }
 
-// resting limit
+// resting limit (every send in this block is its own ticket: run ONE)
+const cloid = newCloid(); console.log("cloid", cloid);                 // record before sending
 const res = await exchange.order({
   orders: [{ a, b: true, p: formatPrice("3000", szDec), s: formatSize("0.51", szDec), r: false, t: { limit: { tif: "Gtc" } }, c: cloid }],
   grouping: "na",
@@ -238,9 +263,7 @@ console.log(res.response.data.statuses[0]);       // { resting: { oid } } | { fi
 
 // entry + tp + sl grouped (p on the triggers = worst acceptable price after trigger: 1% for tp, 5% for sl)
 // every leg carries its own fresh cloid: it is how a lost response is reconciled leg by leg
-const [cEntry, cTp, cSl] = [0, 1, 2].map(
-  () => ("0x" + randomBytes(16).toString("hex")) as `0x${string}`,
-);
+const cEntry = newCloid(), cTp = newCloid(), cSl = newCloid(); console.log("cloids", cEntry, cTp, cSl);
 await exchange.order({
   orders: [
     { a, b: true,  p: "3000", s: "0.51", r: false, t: { limit: { tif: "Gtc" } }, c: cEntry },
@@ -252,7 +275,8 @@ await exchange.order({
 
 await exchange.cancel({ cancels: [{ a, o: 123 }] });
 await exchange.cancelByCloid({ cancels: [{ asset: a, cloid }] });
-await exchange.modify({ oid: 123, order: { a, b: true, p: "2995", s: "0.51", r: false, t: { limit: { tif: "Gtc" } } } });
+const cNew = newCloid(); console.log("cloid", cNew);
+await exchange.modify({ oid: 123, order: { a, b: true, p: "2995", s: "0.51", r: false, t: { limit: { tif: "Gtc" } }, c: cNew } });
 ```
 
 For a dynamic TS price bound, use `boundedPrice` with the ticket's decimal strings and the asset's `szDecimals`: it rounds a buy down to its ceiling or a sell up to its floor. Use the returned string as `p` for IOC and trigger orders, and check the final encoded price against the ticket before signing. `formatPrice` truncates and has no directional-rounding option; it is not safe by itself for a sell floor. Never silently enlarge slippage.
@@ -296,7 +320,7 @@ A whole-batch rejection (empty batch, non-reduce-only TP/SL, price far from refe
 - Rounding a price with more than 5 significant figures (`3000.1` for ETH is fine; `3000.15` is six figures and rejected; integers such as `63200` are always fine).
 - Forgetting `reduce_only=True` on stops and take-profits; a non-reduce-only trigger can open a new position, and non-reduce-only TP/SL in a batch is rejected outright.
 - Setting a market trigger's `p` equal to its trigger: it may not fill after a gap. Put `p` beyond the trigger by the ticket's bound (desk default 5% for stops, 1% for take-profits).
-- TP/SL sizes are fixed once placed. After a partial fill, add or reduce, re-place protection for the actual size (place new, then cancel old).
+- TP/SL sizes are fixed once placed. After an add or a partial close, re-place protection for the actual size (place new, then cancel old). For a part-filled entry, add a stop for the filled part, leave the attached one alone, and cancel the added one when the attached one goes live (`desk-incident-response` playbook B).
 - An `Ioc` entry with `normalTpsl` children that fills only partially leaves the filled part **unprotected**: the children are never placed (they need a full fill, or a partial fill followed by a margin cancel). Place a standalone stop for the filled size at once.
 - Trigger direction: a `sl` for a long has a trigger **below** mark; a `tp` above. Reversed for shorts. Triggers fire on **mark** price, not last trade.
 - Trying to `modify` a stop or take-profit, or to modify a limit into a price that would execute: both are rejected. Place-then-cancel instead.

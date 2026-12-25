@@ -7,8 +7,10 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -105,7 +107,12 @@ class MandateTest(unittest.TestCase):
     def test_markets_all_or_list_and_wildcards_fail(self):
         self.assertTrue(self.evaluate(record(fields(markets="all")))["in_force"])
         self.assertTrue(self.evaluate(record(fields(markets="BTC, xyz:TSLA")))["in_force"])
-        for value in ("*", "BTC, *", "BTC, all", "any market", "BTC ETH etc", "BTC/ETH"):
+        self.assertTrue(self.evaluate(record(fields(markets="NOT, BTC")))["in_force"])
+        self.assertTrue(self.evaluate(record(fields(markets="\n  - BTC\n  - ETH")))["in_force"])
+        for value in ("*", "BTC, *", "BTC, all", "any market", "BTC ETH etc", "BTC/ETH", "BTC, ETH, not SOL", "BTC\n- longs only",
+                      "BTC, ETH minus", "BTC short", "majors", "none", "BTC ETH NOT SOL", "BTC LONG ONLY", "BTC ETH minus SOL",
+                      "BTC\n- max 4 entries per day", "BTC\n- paused", "BTC\nmax 4 entries per day", "BTC max 3x",
+                      "BTC ETH avoid SOL", "BTC, ETH NOT SOL", "BTC PAUSED", "btc", "BTC, " + "AB" * 32):
             with self.subTest(markets=value):
                 report = self.evaluate(record(fields(markets=value)))
                 self.assertEqual(self.status(report, "markets")["status"], "invalid")
@@ -183,11 +190,53 @@ class MandateTest(unittest.TestCase):
         duplicate_field = record(fields()) .replace("- max leverage: 3x", "- max leverage: 3x\n- max leverage: 5x")
         self.assertEqual(self.evaluate(duplicate_field)["verdict"], "invalid")
 
-    def test_block_ends_at_next_heading_and_ignores_prose(self):
-        text = record(fields()) + "\nWritten after the September review.\n\n## Bots\n- network: mainnet\n"
-        report = self.evaluate(text)
-        self.assertTrue(report["in_force"], report["reasons"])
-        self.assertTrue(any("ignored" in note for note in report["notes"]))
+    def test_block_ends_at_the_next_heading(self):
+        for text in (record(fields()) + "\n---\n\n## Bots\n- network: mainnet\nWritten after the September review.\n",
+                     record(fields(), heading="### Standing mandate") + "\n## Bots\n- network: mainnet\n",
+                     record(fields(), heading="**Standing mandate**") + "\n## Bots\n- network: mainnet\n",
+                     record(fields()) + "\n# Notes\n- reviewed: yes\n",
+                     record(fields()) + "\n# API wallet\n- expires: 2027-03-01\n"):
+            with self.subTest(text=text[-60:]):
+                report = self.evaluate(text)
+                self.assertTrue(report["in_force"], report["reasons"])
+
+    def test_the_block_holds_fields_only(self):
+        """Any other line may be a limit or a word such as draft, so it is never passed over while orders go out."""
+        bare = fields(**{"expires": None, "max new entries per day": None})
+        for heading in ("## Standing mandate", "**Standing mandate**", "Standing mandate:"):
+            for line in ("expires (UTC): 2026-10-20", "expires 2026-10-20", "- valid until 2026-10-20", "- longs only", "REVOKED",
+                         "- max 4 new entries per day", "| expires | 2026-10-20 |", "- [ ] expires: 2026-10-20", "Written after the review.",
+                         "### Optional\n- expires: 2026-10-20", "**Optional**\n- expires: 2026-10-20", "# my other limits\n- expires: 2026-10-20", "# optional\n- longs only",
+                         "## Optional limits\n- expires: 2026-10-20", "### expires: 2026-10-20"):
+                with self.subTest(heading=heading, line=line):
+                    report = self.evaluate(record(bare, heading=heading) + "\n" + line + "\n")
+                    self.assertEqual((report["verdict"], report["in_force"]), ("invalid", False))
+                    self.assertIn("cannot read this line", report["reasons"][0])
+        for state in ("### Draft - not active yet", "### Paused", "**Draft (not active)**"):
+            with self.subTest(state=state):
+                self.assertEqual(self.evaluate(record(bare).replace("## Standing mandate", "## Standing mandate\n" + state))["verdict"], "invalid")
+
+    def test_a_refusal_names_the_line_to_fix(self):
+        for after, line in (("- daily loss stop: -2%", "- max new entries/day: 4"), ("- daily loss stop: -2%", "- no shorts"),
+                            ("- daily loss stop: -2%", "cap (daily): 4"), ("- written: 2026-11-16", "expires (UTC): 2026-12-16"),
+                            ("- markets: BTC, ETH", "expires (UTC): 2026-12-16")):
+            with self.subTest(line=line):
+                text = record(fields(**{"expires": None, "max new entries per day": None})).replace(after, after + "\n" + line)
+                self.assertIn(line.lstrip("- "), self.evaluate(text)["reasons"][0])
+
+    def test_a_word_under_the_acknowledgement_is_shown(self):
+        report = self.evaluate(record(fields(expires=None)) + "PAUSED\n")
+        self.assertFalse(report["in_force"])
+        self.assertTrue(any("PAUSED" in note for note in report["notes"]))
+
+    def test_no_refusal_echoes_a_key(self):
+        bare_key = "ab" * 32
+        for text in (record(fields(account=bare_key)), record(fields(account="0X" + bare_key)), record(fields(markets=f"BTC, {bare_key}")),
+                     record(fields()) + f"\n- agent key (testnet): {bare_key}\n", record(fields()) + f"\n### {bare_key}\n"):
+            with self.subTest(text=text[-90:]):
+                report = self.evaluate(text)
+                self.assertFalse(report["in_force"])
+                self.assertNotIn(bare_key[:12], json.dumps(report) + mandate.render(report))
 
     def test_daily_loss_stop_suspends_for_the_utc_day_only(self):
         self.write(record(fields()))
@@ -239,6 +288,15 @@ class MandateTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as output:
             self.assertEqual(mandate.main(["--desk-root", self.root, "--json"]), 0)
         self.assertFalse(json.loads(output.getvalue())["in_force"])
+        today = dt.datetime.now(dt.timezone.utc).date()
+        for expires, journal, verdict, code in ((None, "", "valid", 0), (today - dt.timedelta(days=1), "", "expired", 1),
+                                                (None, "mandate suspended  reason daily-loss-stop", "suspended", 1)):
+            self.write(record(fields(written="2026-01-02", expires=expires)))
+            with open(os.path.join(self.root, "journal", f"{today.isoformat()}.md"), "w", encoding="utf-8") as handle:
+                handle.write(journal)
+            with self.subTest(verdict=verdict), redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(mandate.main(["--desk-root", self.root, "--json"]), code)
+                self.assertEqual(json.loads(output.getvalue())["verdict"], verdict)
         with redirect_stdout(io.StringIO()) as output:
             self.assertEqual(mandate.main(["--schema"]), 0)
         self.assertEqual(json.loads(output.getvalue())["command"], "standing_mandate")
@@ -246,6 +304,18 @@ class MandateTest(unittest.TestCase):
             with self.assertRaises(SystemExit) as exit_error:
                 mandate.main(["--json", "--desk-root", self.root, "--account", "nope"])
         self.assertEqual(exit_error.exception.code, 2)
+
+    @unittest.skipUnless(hasattr(time, "tzset"), "this system cannot change its time zone")
+    def test_today_is_the_utc_date(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        self.write(record())
+        try:
+            with patch.dict(os.environ, {"TZ": "AAA+13" if now.hour < 12 else "AAA-13"}):  # a zone on another date
+                time.tzset()
+                self.assertNotEqual(dt.date.today(), now.date())
+                self.assertEqual(mandate.evaluate(self.root)["date_utc"], now.date().isoformat())
+        finally:
+            time.tzset()
 
     def test_validator_never_writes(self):
         self.write(record(fields()))
@@ -334,7 +404,7 @@ class MandateTest(unittest.TestCase):
                 report = self.evaluate(record(fields(expires=never)))
                 self.assertEqual(self.status(report, "expires")["status"], "absent")
                 self.assertTrue(report["in_force"])
-        for markets, parsed in (("BTC ETH", ["BTC", "ETH"]), ("BTC-PERP, ETH-perp", ["BTC", "ETH"]), ("BTC, ETH,", ["BTC", "ETH"]), ("BTC, btc", ["BTC"])):
+        for markets, parsed in (("BTC ETH", ["BTC", "ETH"]), ("BTC-PERP, ETH-perp", ["BTC", "ETH"]), ("BTC, ETH,", ["BTC", "ETH"]), ("BTC, BTC", ["BTC"]), ("kPEPE, 0G, xyz:TSLA, NOT,", ["kPEPE", "0G", "xyz:TSLA", "NOT"])):
             with self.subTest(markets=markets):
                 report = self.evaluate(record(fields(markets=markets)))
                 self.assertEqual(self.status(report, "markets")["value"], parsed)
@@ -348,7 +418,8 @@ class MandateTest(unittest.TestCase):
 
     def test_ambiguous_values_still_fail_closed(self):
         for name, value in (("written", "11/16/2026"), ("written", "16/11/2026"), ("max risk per trade", "0.5"),
-                            ("daily loss stop", "2"), ("max leverage", "x3x"), ("max leverage", "3.5x"), ("expires", "soon")):
+                            ("daily loss stop", "2"), ("max leverage", "x3x"), ("max leverage", "3.5x"), ("expires", "soon"),
+                            ("expires", "2026-11-16T00:30Z"), ("expires", "2026-11-20 22:00-05:00")):
             with self.subTest(field=name, value=value):
                 report = self.evaluate(record(fields(**{name: value})))
                 self.assertEqual(report["verdict"], "invalid")

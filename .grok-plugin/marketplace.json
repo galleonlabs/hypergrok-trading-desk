@@ -12,11 +12,11 @@
       "source": {
         "source": "url",
         "url": "https://github.com/galleonlabs/hypergrok-trading-desk.git",
-        "ref": "v1.11.1"
+        "ref": "v1.11.2"
       },
       "homepage": "https://andrewwilkinson.io/tools/hypergrok/",
       "keywords": ["hypergrok", "hyperliquid", "trading desk", "grok bot"],
-      "version": "1.11.1",
+      "version": "1.11.2",
       "author": {
         "name": "Andrew Wilkinson"
       },

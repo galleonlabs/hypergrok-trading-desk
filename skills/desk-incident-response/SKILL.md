@@ -3,7 +3,7 @@ name: desk-incident-response
 description: What the desk does when something goes wrong on Hyperliquid - unknown send results, unexpected fills or positions, unprotected positions, stuck or orphaned orders, API outages, rate limiting, and suspected API wallet compromise. Contain first, reconcile from the exchange record, act only through approved tickets, then review. Use the moment anything does not match the ticket.
 license: MIT
 metadata:
-  version: "1.2.3"
+  version: "1.2.4"
   author: Galleon Labs
   category: desk
 ---
@@ -24,7 +24,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 
 ## Playbooks
 
-### A. Unknown send result (timeout, 5xx, exception after send)
+### A. Unknown send result (timeout, 5xx, unreadable reply, exception after send)
 
 1. Do not resend.
 2. `orderStatus` by cloid; `openOrders`; `userFills` since the send; `clearinghouseState`.
@@ -37,7 +37,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 
 - Rejection string in the response (`error`): quote it, map it via `hyperliquid-api-reference` (price precision, minimum notional, insufficient margin, reduce-only would increase position, invalid tif...). Fix is a new ticket, not a tweak-and-resend.
 - Partial fill on an IOC: the unfilled remainder is gone and the position is smaller than the ticket. Any `normalTpsl` children were **never placed** (children appear only when the parent fills fully, or is partially filled and then margin-cancelled), so the filled part is unprotected: report the actual size and get a stop for that size placed at priority (playbook D).
-- For a partial fill on a resting order, the attached stop is inactive while the entry rests. Check for a separate active stop covering the filled size. If the fill is unprotected, follow playbook D. Manually cancelling the remainder cancels the attached orders too.
+- For a partial fill on a resting order, the attached stop is inactive while the entry rests. Check for a separate active stop covering the filled size. If the fill is unprotected, follow playbook D. That added stop is temporary: once the entry has filled in full and its attached stop is confirmed active, or the filled part has closed, cancel the added one, or together they sell more than the ticket bought. Have that cancel approved with the added stop, or raise its ticket then. Manually cancelling the remainder cancels the attached orders too.
 
 ### C. Position does not match expectation (too big, wrong side, unexpected market)
 
@@ -49,9 +49,9 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 ### D. Unprotected position (no resting stop)
 
 1. Risk Manager flags it; the Desk Lead treats it as priority.
-2. Protective stop ticket (trigger, reduce-only, correct side, sized to the position read live) through Risk PASS and user approval. This is also the path after any partial fill of an entry that carried `normalTpsl` children.
-3. If the user has pre-authorised protective stops in `desk.md`, or a valid standing mandate covers this account and network, the Execution Trader places it under that authority and journals it. Under a mandate this is an alert to the user, not a suspension of the mandate. This is the one standing approval the desk actively recommends the user grant at setup, on every network, because it can only ever reduce risk.
-4. Without that pre-authorisation the desk cannot act, and an unprotected position does not become safe while it waits. State the exposure and the distance to liquidation in the first alert, escalate on the deadline the user set in `desk.md` (15 minutes by default), and when it passes tell the user plainly that the fastest fix is theirs: close or protect the position in the Hyperliquid app. Do not keep pinging a channel nobody is reading.
+2. Protective stop ticket (trigger, reduce-only, correct side, sized to the part of the live position that no active stop covers) through Risk PASS and user approval. This is also the path after any partial fill of an entry that carried `normalTpsl` children.
+3. If the user has pre-authorised protective stops in `desk.md`, or a valid standing mandate covers this account and network, the Execution Trader places it under that authority and journals it. It uses the stop price on the ticket that opened that part, or on a stop the user placed on it. A part with neither, such as one the user opened by hand, needs a price from the user, and when a stop is resting but lies beyond `liquidationPx`, the closer stop is a new price: both need approval by id. Under a mandate this is an alert to the user, not a suspension of the mandate. This is the one standing approval the desk actively recommends the user grant at setup, on every network, because it can only ever reduce risk.
+4. With or without that authority, alert the user at once with the exposure and the distance to liquidation, and start the deadline they set in `desk.md` (15 minutes by default). The app may still ask them before a pre-approved send, and an unprotected position does not become safe while it waits. Only a closed position, or stops confirmed resting that add up to the full position, ahead of `liquidationPx`, end the deadline. When it passes, tell the user plainly that the fastest fix is theirs: close or protect the position in the Hyperliquid app. Do not keep pinging a channel nobody is reading.
 
 ### E. Orphaned or stuck orders
 
@@ -70,7 +70,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 Signs: orders or fills the desk did not send, leverage changes nobody approved, unfamiliar `cloid`s.
 
 1. The user revokes the API wallet immediately in the Hyperliquid app (the API page, `/API`) - the desk cannot do this for them and must not delay them.
-2. Once revoked, the desk's key is dead; the Execution Trader confirms sends fail.
+2. Confirm the revocation by reads on the same network, never by a test send: `userRole` for the API wallet address no longer returns `agent`, and `extraAgents` no longer lists it. If it still shows `agent`, treat the key as live and have the user remove it again. What `userRole` returns after a revocation is not documented, so also have the user confirm on the API page that the wallet is gone. Check `extraAgents` for wallets the user does not recognise and `openOrders` for orders still resting.
 3. Read the full `historicalOrders` and `userFills` since the last known-good time; Risk Manager assesses exposure; emergency reduce or protection tickets as needed after the user creates a fresh API wallet and re-provisions it through the secure secret store.
 4. Rotate: new key through the secure secret card only; nothing pasted in chat; journal the rotation time.
 5. Incident review with a timeline.
@@ -79,7 +79,7 @@ Remember the shared computer: every Bot could read the key's environment; that i
 
 ### H. Daily loss stop hit
 
-Not an incident, but handled like one: Risk Manager posts it, `desk.md` gets `status: no-new-risk`, protective and exit tickets continue, new risk waits for the user's written reset. A standing mandate's own daily loss stop suspends the mandate for the rest of the UTC day instead: the Trade Reviewer journals `mandate suspended  mandate <written>  reason daily-loss-stop`, the user is alerted, and new sends need approval by id until 00:00 UTC.
+Not an incident, but handled like one: Risk Manager posts it, `desk.md` gets `status: no-new-risk`, protective and exit tickets continue, new risk waits for the user's written reset, and every resting or TWAP entry gets a cancel ticket at once (`desk-risk-limits` section 4). Under a mandate the cancels of resting entries go out before the suspension is journaled (section 5 there); a TWAP cancel still needs approval by id. A standing mandate's own daily loss stop suspends the mandate for the rest of the UTC day instead: the Trade Reviewer journals `mandate suspended  mandate <written>  reason daily-loss-stop`, the user is alerted, and new sends need approval by id until 00:00 UTC.
 
 ### I. Under a standing mandate
 

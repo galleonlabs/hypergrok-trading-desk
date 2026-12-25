@@ -3,7 +3,7 @@ name: desk-post-trade-review
 description: The Trade Reviewer's procedure for journaling desk activity and reviewing trades from the exchange record - process graded separately from outcome, execution costs measured, one repeatable finding per review, plus the weekly desk review. Use after any send, when a trade closes, on the weekly routine, or when the user asks "how did that go".
 license: MIT
 metadata:
-  version: "1.1.2"
+  version: "1.1.3"
   author: Galleon Labs
   category: desk
 ---
@@ -14,7 +14,7 @@ The journal is the desk's memory; the review is how the desk learns. Both come f
 
 ## 1. Journal
 
-`/workspace/trading-desk/journal/YYYY-MM-DD.md`, one file per active day, appended in time order. Entry types:
+`/workspace/trading-desk/journal/YYYY-MM-DD.md`, one file per active day, named by the UTC date and appended in time order. Entry types:
 
 ```
 14:02 UTC  HG-20260816-01 opened   ETH-PERP long idea (user); status evidence
@@ -58,12 +58,12 @@ Compute:
 | Funding | sum of funding payments over the window, USD |
 | Net result | realised PnL after fees and funding, in USD and in R (R from the ticket) |
 | Protection | was a reduce-only stop resting on the exchange for the entire life of the position? gaps in minutes |
-| Lifecycle | each stage present, in order, with timestamps; approval by id or a passing mandate check; single send; reconciled |
+| Lifecycle | each stage present, in order, with timestamps; approval by id, a passing mandate check or a standing approval that covers it; single send; reconciled |
 | Holding time | fill to flat |
 
 Grade:
 
-- **Process:** clean / minor break / major break, with the specific stage named. A major break is any send without PASS or without approval by id or a passing mandate check, any missing protection, any resend on unknown result, or any limit breached.
+- **Process:** clean / minor break / major break, with the specific stage named. A major break is any send without PASS or without approval by id, a passing mandate check or a standing approval that covers it, any missing protection, any resend on unknown result, or any limit breached.
 - **Outcome:** result in R and USD, stated without adjectives.
 
 Then **one thing**: a leak, a control that worked, or a break, chosen because it is repeatable. Not a list.

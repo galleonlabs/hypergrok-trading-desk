@@ -124,3 +124,23 @@ Actions and reads that were missing: `evmUserModify` ([dual-block architecture](
 Grok Bot. [Create and manage Bots](https://docs.grok.com/grok-bot/bots) says personal Bots "no longer have a description", so the setup sends the Description with the System prompt and checks the name and label. [Approvals and auto-review](https://docs.grok.com/grok-bot/security/approvals-and-auto-review) says **Ask first** rules "aren't a hard block". Both were read, not tested in a signed-in account.
 
 Claude Code. The exchange write gate was run in Claude Code 2.1.353: it asked before an `exchange.order` call, and the command was blocked when the gate itself could not start. Its PowerShell matching is covered by unit tests only and has not been run on Windows.
+
+## Send path recheck - 2026-12-25
+
+The published order code was run with `hyperliquid-python-sdk` 0.24.1 and `@nktkas/hyperliquid` 0.33.3 against a stand-in network with the signer replaced, so nothing was signed or sent. The Python client defaults to no expiry and no timeout, and picks the nonce inside each call; the TypeScript examples pass strict NodeNext type checking. The [exchange endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint) lists `expiresAfter` for the order, cancel, modify, leverage, margin, TWAP, trailing-stop, dead-man's-switch, rate-limit and `noop` actions, and not for `userOutcome`.
+
+Public mainnet reads: three unnamed API wallets were missing from `extraAgents` while `userRole` returned `agent`; an account with no BTC position showed no BTC entry in `clearinghouseState` while `activeAssetData` returned its leverage; `portfolio` points were up to 140 minutes apart in the day window and 5.7 hours in the week window, and on a unified and a portfolio-margin account the value rose while PnL fell with no transfer. One account with 0 on the main dex and 14.5 million on `xyz` showed that total in `perpDay`, and accounts with spot balances showed a larger `day` than `perpDay`. A HIP-3 name resolves in the Python client only when `perp_dexs` includes its dex.
+
+The [info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint) documents `userAuthState`, and the exchange endpoint puts the cancel `f` flag on the action. The TypeScript SDK describes `claimRewards` as claiming referral rewards, and the [builder codes page](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/builder-codes) says builder fees use the same claim.
+
+The isolated liquidation estimate follows the exchange's [liquidation price formula](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/liquidations). Worked from `entryPx`, `marginUsed` and `unrealizedPnl`, it matched `liquidationPx` on all 82 isolated positions of one public account on `xyz`, 38 long and 44 short, to within 0.002%. Every one was in a market with a single margin tier, so the higher-tier deduction was not tested. A plain `frontendOpenOrders` read of that account returned 1,273 orders and none on `xyz`; the same read with `"dex":"xyz"` returned 747.
+
+Unified accounts follow the exchange's [account abstraction modes](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/account-abstraction-modes) page, which calls the mode recommended for most users and gives the margin ratio, and the [spot info page](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/spot), which calls `spotClearinghouseState` the source of truth for the balance. Public mainnet reads: two flat unified accounts held 222,441 and 10,726 USDC and showed an `accountValue` of 0; on two accounts holding only USDC, `total` equalled the exchange's own portfolio value; and over 50 seconds the balance of two others moved by exactly the change in their open PnL. `total - hold` was 60.51 where `availableToTrade` was 62.21, read moments apart. Unified accounts can [borrow USDC](https://hyperliquid.gitbook.io/hyperliquid-docs/support/faq/manual-borrows) against other coins; no borrowing account was read, so subtracting `borrow.value` follows the documentation only.
+
+All 591 mainnet perp names fit the pattern the mandate validator accepts. A few testnet names with a dash or a symbol do not, and need approval by ticket id.
+
+HIP-3 fees follow the formula on the [fees page](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees). On this date `xyz:GOLD` had `deployerFeeScale` 1.0 without growth mode, and `xyz:TSLA` 1.0 with it.
+
+The write gate's encoding fault was reproduced on macOS with the Windows encodings cp1252 and cp932 set, not on Windows.
+
+Not verified: what `userRole` returns after a revocation, what happens to attached orders when their entry is modified, and whether `userOutcome` accepts an expiry.

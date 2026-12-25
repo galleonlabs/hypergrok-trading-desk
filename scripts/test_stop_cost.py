@@ -117,6 +117,11 @@ class StopCostTest(unittest.TestCase):
         self.assertEqual(report["sizing"]["slip_source"], "book")
         self.assertEqual(report["book"]["exit_side"], "ask")
 
+    def test_the_sizing_rule_names_the_same_floor(self):
+        with open(os.path.join(ROOT, "skills/desk-risk-limits/SKILL.md"), encoding="utf-8") as file:
+            rule = file.read()
+        self.assertIn(f"at least the larger of {stop_cost.DESK_SLIP_FLOOR_BPS} bps of entry and the current spread", rule)
+
     def test_slippage_is_never_below_the_current_spread(self):
         # desk-risk-limits 2.2: slip_stop is at least the market's current spread.
         code, output, _ = run("--json", "--fixture-dir", fixture_dir(self), *WORKED, "--slip-bps", "0")

@@ -23,7 +23,8 @@ import re
 import sys
 
 ACCOUNT_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
-MARKET_RE = re.compile(r"^(?:[A-Za-z0-9]+(?::[A-Za-z0-9]+)?|@\d+)$")
+# As the exchange spells them: BTC, kPEPE, 0G, xyz:TSLA, @107. A lower-case word is not a market.
+MARKET_RE = re.compile(r"^(?:(?:[A-Za-z0-9]+:)?[a-z]?[0-9]*[A-Z][A-Z0-9]*|@\d+)$")
 NUMBER = r"(\d+(?:[.,]\d+)?|[.,]\d+)"
 UNIT = r"(?:%|\s*percent|\s*per\s*cent|\s*pct)"
 EQUITY = r"(?:\s+of\s+(?:start[- ]of[- ]day\s+)?equity)?"
@@ -31,8 +32,12 @@ PERCENT_RE = re.compile(rf"^{NUMBER}\s*{UNIT}{EQUITY}$", re.IGNORECASE)
 LOSS_RE = re.compile(rf"^([-−–—]?)\s*{NUMBER}\s*({UNIT})?{EQUITY}$", re.IGNORECASE)
 LEVERAGE_RE = re.compile(r"^(x)?\s*(\d+)(?:\.0+)?\s*(x)?$", re.IGNORECASE)
 COUNT_RE = re.compile(r"^(\d+)$")
-VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc"}
-KEY_RE = re.compile(r"0x[0-9a-fA-F]{64}")
+VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc", "majors", "none"}
+# Words that restrict a list instead of naming a market.
+RESTRICTING_WORDS = {"not", "no", "never", "only", "except", "exclude", "excluding", "but", "without", "minus", "less",
+                     "long", "longs", "short", "shorts", "avoid", "skip", "max", "until", "off", "paused", "draft", "inactive"}
+KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")  # an address has 40; keys are often pasted without the 0x
+SEPARATOR_RE = re.compile(r"(?:[-*_]\s*){3,}")
 SUSPENSION_RE = re.compile(r"\bmandate\s+suspended\b.*\breason\s*[:=]?\s*daily[\s_-]*loss[\s_-]*stop\b", re.IGNORECASE)
 COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 QUOTE_RE = re.compile(r"^(?:\s*>)+\s?")
@@ -73,6 +78,8 @@ SYNONYMS = {
     "risk per trade": "max risk per trade", "total open risk": "max total open risk",
     "max open risk": "max total open risk", "leverage": "max leverage", "market": "markets",
 }
+OPTIONAL_NAMES = tuple(name for name, required in FIELDS if not required) + tuple(
+    name for name, field in SYNONYMS.items() if not dict(FIELDS)[field])
 
 # The desk ceilings from desk-risk-limits section 0. They stay the defaults without a mandate; a mandate
 # may set its own values above them, and the report says so.
@@ -120,8 +127,15 @@ def _is_mandate_heading(line: str) -> bool:
     return text is not None and _normalise(text).lower() == "standing mandate"
 
 
-def _is_markdown_heading(line: str) -> bool:
-    return QUOTE_RE.sub("", line.replace("﻿", "")).strip().startswith("#")
+def _heading_level(line: str) -> int:
+    """How many `#` a markdown heading has, or 0 for any other line."""
+    text = QUOTE_RE.sub("", line.replace("﻿", "")).strip()
+    return len(text) - len(text.lstrip("#"))
+
+
+def _looks_like_a_field(cleaned: str) -> bool:
+    """A line that is probably a limit of its own and not the rest of the value above it."""
+    return re.search(r":(\s|$)", cleaned) is not None or cleaned.lower().startswith(OPTIONAL_NAMES)
 
 
 def parse(text: str) -> dict:
@@ -131,7 +145,9 @@ def parse(text: str) -> dict:
     that mentions both "standing mandate" and "revoked", in any markdown form and
     even inside an HTML comment, revokes. Otherwise HTML comments are ignored.
     Two blocks, an unknown field, or a block beside an explicit
-    `standing mandate: none` are ambiguous and fail closed.
+    `standing mandate: none` are ambiguous and fail closed. The block runs to the
+    next heading of the same or a higher level and holds fields only: any other
+    line may be a limit, or a word such as "draft", so it fails closed too.
     """
     text = text.replace("﻿", "")
     for line in text.splitlines():
@@ -158,23 +174,31 @@ def parse(text: str) -> dict:
     if "none" in state_values:
         return {"state": "invalid", "reason": "a mandate block and `standing mandate: none` are both present; remove one"}
 
-    raw, duplicates, unknown, notes = {}, [], [], []
-    last = None
-    for line in lines[starts[0] + 1:]:
-        if _is_markdown_heading(line) or (_heading_text(line) is not None and not FIELD_RE.match(_clean(line)[:-1] + ": x")
-                                          and _clean(line).rstrip(":").lower() not in FIELD_NAMES and _clean(line).rstrip(":").lower() not in SYNONYMS):
+    raw, duplicates, unknown, unread, notes = {}, [], [], [], []
+    last, rest = None, lines[starts[0] + 1:]
+    block_level = _heading_level(lines[starts[0]])
+    for line in rest:
+        level, cleaned = _heading_level(line), _clean(line)
+        if 0 < level <= (block_level or 2):
+            title = _heading_text(line)
+            if title.lower().startswith("optional") or (level == 1 != block_level and title[:1].islower()):
+                # The template's `# optional` is a comment, but alone on a line it is a heading that would hide what follows.
+                unread.append(cleaned)
+                continue
             break
-        cleaned = _clean(line)
-        if not cleaned:
-            last = None  # a blank line ends a wrapped acknowledgement
+        if not cleaned or SEPARATOR_RE.fullmatch(cleaned):
+            last = None  # a blank line ends a wrapped value
             continue
         match = FIELD_RE.match(cleaned)
         if not match:
-            if last is not None:
-                # A wrapped value continues until the next field, a blank line or a heading.
+            bulleted = BULLET_RE.match(QUOTE_RE.sub("", line)) is not None
+            if last == "markets" and bulleted:
+                raw[last] = ", ".join(part for part in (raw[last].rstrip(", "), _strip_comment(cleaned)) if part)
+            elif last is not None and not (level or bulleted or _looks_like_a_field(cleaned)):
+                notes.append(f"{last}: joined with the line under it, '{redact(cleaned)[:60]}'")
                 raw[last] = _normalise(raw[last] + " " + (cleaned if last == "acknowledgement" else _strip_comment(cleaned)))
             else:
-                notes.append(f"ignored line: {redact(cleaned)[:60]}")
+                unread.append(cleaned)
             continue
         key = _normalise(match.group(1).lower())
         if key in SYNONYMS:
@@ -191,6 +215,8 @@ def parse(text: str) -> dict:
         last = key
     if unknown:
         return {"state": "invalid", "reason": f"unknown field in the mandate block: {', '.join(unknown)}; check the spelling against docs/STANDING_MANDATE.md"}
+    if unread:
+        return {"state": "invalid", "reason": f"cannot read this line in the mandate block: {redact(unread[0])[:60]}; write it as `field: value`, or move it out of the block"}
     if duplicates:
         return {"state": "invalid", "reason": f"field written more than once: {', '.join(sorted(set(duplicates)))}"}
     return {"state": "block", "raw": raw, "notes": notes}
@@ -289,14 +315,17 @@ def check_fields(raw: dict, today: dt.date, notes: list | None = None) -> list[d
                     continue
                 if not parts:
                     raise ValueError("list at least one market, or write `all`")
+                if "," in value and any(len(part.split()) > 1 for part in value.split(",")):
+                    raise ValueError("put a comma between every market, and nothing else in the list")
                 markets, seen = [], set()
                 for part in parts:
                     market = part
                     if re.search(r"-perp$", market, re.IGNORECASE):
                         market = market[:-5]
                         notes.append(f"markets: read '{part}' as '{market}'")
-                    if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS:
-                        raise ValueError(f"not a market name: {part} (write `all` on its own, or list markets)")
+                    if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS or KEY_RE.search(market) or (
+                            market.lower() in RESTRICTING_WORDS and not (market == "NOT" and ("," in value or len(parts) == 1))):
+                        raise ValueError(f"not a market name: {part} (list markets as the exchange spells them, such as BTC, or write `all` on its own)")
                     if market.upper() in seen:
                         notes.append(f"markets: '{part}' is listed twice; counted once")
                         continue
@@ -343,6 +372,8 @@ def check_fields(raw: dict, today: dt.date, notes: list | None = None) -> list[d
                     raise ValueError(f"{written.isoformat()} is after today ({today.isoformat()} UTC)")
                 results.append(_field(name, "valid", written.isoformat(), "date the user wrote this mandate"))
             elif name == "expires":
+                if re.match(r"\d{4}-\d{2}-\d{2}[T ]", value.strip()):
+                    raise ValueError("write a date without a time; the mandate runs to the end of that UTC day")
                 expires, note = _date(value)
                 if note:
                     notes.append(f"expires: {note}")

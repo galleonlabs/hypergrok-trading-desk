@@ -7,7 +7,7 @@ HyperGrok turns the Grok Build terminal (`grok`) into a Hyperliquid trading desk
 Install the reviewed release:
 
 ```bash
-grok plugin install galleonlabs/hypergrok-trading-desk@v1.11.1 --trust
+grok plugin install galleonlabs/hypergrok-trading-desk@v1.11.2 --trust
 ```
 
 Or register this repository's Grok marketplace, which pins the same release, and install by name:
@@ -33,14 +33,14 @@ The desk rules in `rules/` are not a Grok Build plugin component, and the Claude
 Ask for a market brief, for example "Brief me on ETH". The reads use Hyperliquid's public `/info` endpoint, with no wallet or account. The same read works from a terminal:
 
 ```bash
-git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git
+git clone --depth 1 --branch v1.11.2 https://github.com/galleonlabs/hypergrok-trading-desk.git
 cd hypergrok-trading-desk
 python3 scripts/opening_bell.py --coin ETH
 ```
 
 ## When you want to trade
 
-Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. A [standing mandate](STANDING_MANDATE.md) is not honoured in Grok Build: HyperGrok ships no check here that reads one, so every send keeps approval by ticket id.
+Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. A [standing mandate](STANDING_MANDATE.md) is not honoured in Grok Build: HyperGrok ships no check here that reads one, so no send runs on one.
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
 

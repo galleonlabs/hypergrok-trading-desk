@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -176,7 +177,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
         for tool, asks in (("Bash", True), ("Edit", True), ("Read", False)):
             event = json.dumps({"tool_name": tool, "tool_input": {"command": "ls", "file_path": "x"}})
             with self.subTest(tool=tool), patch.object(gate, "decide", side_effect=RuntimeError("boom")), \
-                    patch.object(sys, "stdin", io.StringIO(event)), redirect_stdout(io.StringIO()) as output:
+                    patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(event.encode()))), redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(gate.main(), 0)
             if asks:
                 decision = json.loads(output.getvalue())["hookSpecificOutput"]
@@ -205,6 +206,59 @@ class ExchangeWriteGateTest(unittest.TestCase):
             self.assertIn("send.py", reason)
             self.assertAsks(bash("bash send.sh", cwd=cwd))
             self.assertAsks(bash('bash "send.sh"', cwd=cwd))
+
+    def test_script_named_through_a_variable_asks(self):
+        for folder in ("desk", "my desk "):
+            self.check_paths_with_variables(folder)
+
+    def check_paths_with_variables(self, folder):
+        with tempfile.TemporaryDirectory(prefix=folder) as desk, patch.dict(os.environ, {"HYPERGROK_DESK_ROOT": desk}):
+            os.makedirs(os.path.join(desk, "tickets"))
+            with open(os.path.join(desk, "tickets", "send.py"), "w", encoding="utf-8") as handle:
+                handle.write("exchange.order('ETH', True, 0.1, 3000, {'limit': {'tif': 'Gtc'}})\n")
+            for command in ('python3 "$HYPERGROK_DESK_ROOT/tickets/send.py" --ticket HG-1', "python3 ${HYPERGROK_DESK_ROOT}/tickets/send.py",
+                            'cd "$HYPERGROK_DESK_ROOT" && python3 tickets/send.py',
+                            f'export DESK_FIXTURE="{desk}" && python3 "$DESK_FIXTURE/tickets/send.py"',
+                            f"BASE_FIXTURE={shlex.quote(desk)}; DESK_FIXTURE=$BASE_FIXTURE/tickets; python3 $DESK_FIXTURE/send.py",
+                            f'python3 "${{DESK_FIXTURE:-{desk}}}/tickets/send.py"',
+                            'python3 "${DESK_FIXTURE:-$HYPERGROK_DESK_ROOT/tickets}/send.py"',
+                            'cd "${HYPERGROK_DESK_ROOT:?set it first}" && python3 tickets/send.py',
+                            'python3 "$HYPERGROK_DESK_ROOT"/tickets/send.py --ticket HG-1', 'python3 "${HYPERGROK_DESK_ROOT}"/"tickets"/send.py',
+                            'cd "$HYPERGROK_DESK_ROOT"/tickets && python3 send.py', f'python3 "{desk}"/tickets/send.py',
+                            f'DESK_FIXTURE="{desk}"; python3 "$DESK_FIXTURE"/tickets/send.py',
+                            'DESK_FIXTURE="$HYPERGROK_DESK_ROOT"/tickets && python3 "$DESK_FIXTURE"/send.py',
+                            """bash -lc 'cd "$HYPERGROK_DESK_ROOT"/tickets && python3 send.py'""",
+                            'bash -c "python3 \\"$HYPERGROK_DESK_ROOT\\"/tickets/send.py"',
+                            'bash -c "cd \\"$HYPERGROK_DESK_ROOT\\" && python3 tickets/send.py"', """bash -c '"$HYPERGROK_DESK_ROOT"/tickets/send.py'"""):
+                with self.subTest(command=command):
+                    self.assertAsks(bash(command))
+            for command in ('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"', 'python "${env:HYPERGROK_DESK_ROOT}\\tickets\\send.py"',
+                            f'$desk = "{desk}"; python "$desk/tickets/send.py"'):
+                with self.subTest(command=command):
+                    self.assertAsks({**bash(command), "tool_name": "PowerShell"})
+            self.assertIsNone(gate.decide(bash('python3 "$DESK_FIXTURE/tickets/send.py"')))
+        with tempfile.TemporaryDirectory() as cwd, patch.dict(os.environ, {"DESK_FIXTURE": "/elsewhere"}):
+            for name in (os.path.join("tickets", "send.py"), "$DESK_FIXTURE.py"):
+                path = os.path.join(cwd, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write("exchange.order('ETH', True, 0.1, 3000, {'limit': {'tif': 'Gtc'}})\n")
+            for command in ('cd "$DESK_FIXTURE" && cd tickets && python3 send.py', "python3 '$DESK_FIXTURE.py'",
+                            f'D={cwd}; cd "$D" && cd tickets && python3 send.py; D=/elsewhere'):
+                with self.subTest(command=command):
+                    self.assertAsks(bash(command, cwd=cwd))
+        for tangle in ('"' * 50_000, "'" * 50_001, '\\"' * 50_000, '"\\"' * 50_000, '"a"b' * 30_000, "a=" * 50_000):
+            started = time.monotonic()
+            gate.join_quotes(tangle)
+            self.assertLess(time.monotonic() - started, 2, tangle[:6])
+        started = time.monotonic()
+        doubling = "V0=aaaaaaaa; " + "".join(f"V{n + 1}=$V{n}$V{n}; " for n in range(22))
+        self.assertAsks(bash(doubling + "exchange.order(1)"))
+        self.assertAsks(bash(doubling + "python3 $V22"))
+        self.assertAsks(bash('V0="cd a && "; ' + "".join(f'V{n + 1}="$V{n}$V{n}"; ' for n in range(14)) + "$V14 python3 send.py"))
+        self.assertLess(time.monotonic() - started, 5)
+        with patch.dict(os.environ, {"DESK_FIXTURE": "C:\\Users\\me"}):
+            self.assertEqual(gate.fill_variables("python $DESK_FIXTURE/send.py"), "python C:/Users/me/send.py")
 
     def test_script_started_from_a_subshell_or_quoted_command_asks(self):
         with tempfile.TemporaryDirectory() as root:
@@ -256,7 +310,8 @@ class ExchangeWriteGateTest(unittest.TestCase):
 
     def test_one_long_token_is_read_well_inside_the_hook_timeout(self):
         started = time.monotonic()
-        self.assertIsNone(gate.decide(bash("printf " + "ab" * 50_000 + " | wc -c")))
+        for token in ("ab" * 50_000, "${A:-" * 50_000, "${A:?" * 50_000, "A=" * 50_000):
+            self.assertIsNone(gate.decide(bash(f"printf {token} | wc -c")))
         self.assertLess(time.monotonic() - started, 3)
 
     def test_unreadable_script_asks_without_echoing_a_key(self):
@@ -326,8 +381,18 @@ class ExchangeWriteGateTest(unittest.TestCase):
         self.assertEqual(json.loads(ask.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
         quiet = subprocess.run([sys.executable, GATE], input=json.dumps(bash("ls")), capture_output=True, text=True, check=True)
         self.assertEqual(quiet.stdout, "")
-        garbage = subprocess.run([sys.executable, GATE], input="not json", capture_output=True, text=True, check=True)
-        self.assertEqual(garbage.stdout, "")
+        for unreadable in ("not json", "[]", ""):
+            with self.subTest(unreadable=unreadable):
+                asks = subprocess.run([sys.executable, GATE], input=unreadable, capture_output=True, text=True, check=True)
+                self.assertEqual(json.loads(asks.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    def test_the_system_encoding_cannot_hide_a_write(self):
+        # The closing quote's last byte is undefined in cp1252, the usual Windows encoding.
+        event = json.dumps(bash("python3 -c 'exchange.order(c, True, 1, 2, t)' # \u201cgo\u201d"), ensure_ascii=False)
+        run = subprocess.run([sys.executable, GATE], input=event.encode("utf-8"), capture_output=True, check=True,
+                             env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+        reason = json.loads(run.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("order()", reason)
 
     def test_plugin_registers_the_hook(self):
         with open(os.path.join(ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:

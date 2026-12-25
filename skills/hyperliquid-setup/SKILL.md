@@ -3,7 +3,7 @@ name: hyperliquid-setup
 description: Prepare the desk computer to work with Hyperliquid - install the SDKs, pick testnet or mainnet, verify connectivity, and (only when the user asks) provision an API wallet through the secure secret store and verify it is approved. Use during desk setup, when moving between research, testnet and mainnet levels, when a key is rotated, or when any Hyperliquid call fails with an environment problem.
 license: MIT
 metadata:
-  version: "1.0.6"
+  version: "1.0.7"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -78,7 +78,7 @@ Why: all of the user's Bots share one computer, so anything on it is readable by
 Guide the user; do not do it for them (it involves their wallet):
 
 1. Open the app for the chosen network (`https://app.hyperliquid.xyz` or `https://app.hyperliquid-testnet.xyz`), connect the main wallet, open the **API** page (`/API`, under **More** in the app's navigation).
-2. Generate a new API wallet, give it a name such as `hypergrok-desk`, choose a validity period (a few months is sensible; it can be revoked at any time), and **Authorize**. The app shows the API wallet's private key once. The API wallet's address is shown next to it.
+2. Generate a new API wallet, give it a name such as `hypergrok-desk` (the desk cannot check the expiry of an unnamed one), choose a validity period (a few months is sensible; it can be revoked at any time), and **Authorize**. The app shows the API wallet's private key once. The API wallet's address is shown next to it.
 3. On testnet, fund the account from the faucet (`/drip`): it gives 1,000 mock USDC, but only to an address that has deposited on mainnet at some point (email/Privy logins get different addresses per network; export the mainnet wallet into a wallet extension and connect that to testnet). Testnet USDC is not real.
 
 Never ask for the seed phrase or the main wallet's key. If the user offers it, decline and point back to this step.
@@ -95,7 +95,7 @@ mkdir -p ~/.hyperliquid && chmod 700 ~/.hyperliquid
 chmod 600 ~/.hyperliquid/api-wallet.key
 ```
 
-Every signing snippet on the desk uses the same loader, which reads the environment first, then that file, and never prints the key:
+Every Python signing snippet on the desk uses the same loader (the TypeScript client reads only the environment variable), which reads the environment first, then that file, and never prints the key:
 
 ```python
 import os
@@ -146,28 +146,31 @@ base = constants.MAINNET_API_URL if network == "mainnet" else constants.TESTNET_
 account = os.environ["HYPERLIQUID_ACCOUNT_ADDRESS"]
 agent_addr = eth_account.Account.from_key(load_key()).address   # derived locally, key never printed
 
-info = Info(base, skip_ws=True)
+info = Info(base, skip_ws=True, timeout=15)
 role = info.user_role(agent_addr)                       # {"role": "agent", "data": {"user": "0x..."}} when approved
 agents = info.extra_agents(account)                     # named agents: [{"address","name","validUntil"}, ...]
 named = next((a for a in agents if a["address"].lower() == agent_addr.lower()), None)
 acts_for_account = role.get("role") == "agent" and role.get("data", {}).get("user", "").lower() == account.lower()
-unexpired = named is None or named["validUntil"] > time.time() * 1000
-approved = acts_for_account and unexpired               # an unnamed agent is proved by userRole alone
+unexpired = named is not None and (named["validUntil"] or 0) > time.time() * 1000
+approved = acts_for_account and unexpired               # an unnamed agent is not listed, so its expiry cannot be checked
 state = info.user_state(account)
+mode = info.query_user_abstraction_state(account)       # these two modes keep the balance on the spot side
+usdc = next((b["total"] for b in info.spot_user_state(account)["balances"] if b.get("token") == 0), "0")
+account_value = usdc if mode in ("unifiedAccount", "portfolioMargin") else state["marginSummary"]["accountValue"]
 
 print(f"network={network} account={account}")
 print(f"api_wallet={agent_addr} role={role.get('role')} approved_for_account={approved}")
 for a in agents:
     if a["address"].lower() == agent_addr.lower():
         print(f"valid_until_ms={a.get('validUntil')} name={a.get('name')}")
-print(f"account_value={state['marginSummary']['accountValue']} positions={len(state['assetPositions'])}")
+print(f"mode={mode} account_value={account_value} positions={len(state['assetPositions'])}")
 ```
 
-Ready means: `role=agent`, `approved_for_account=True`, `validUntil` in the future (when the agent is named and listed), and `account_value` is what the user expects on this network. Anything else: stop and report which line disagrees.
+Ready means: `role=agent`, `approved_for_account=True`, `validUntil` in the future, and `account_value` is what the user expects on this network. Anything else: stop and report which line disagrees. A wallet with `role=agent` and no `valid_until_ms` line has no name: have the user create a named one (4.1).
 
 ## 6. Rotation and revocation
 
-- Revoke: the user removes the API wallet on the app's `/API` page. Sends from the desk fail immediately afterwards.
+- Revoke: the user removes the API wallet on the app's `/API` page. Confirm on that page, and with `userRole` that it is no longer an `agent`; do not test with a send.
 - Rotate: revoke, create a new API wallet (4.1), replace the secret (4.2), rerun the readiness check. Journal the time.
 - Suspected misuse: revoke first, investigate second (`desk-incident-response` playbook G).
 

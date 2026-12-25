@@ -7,7 +7,7 @@ Cursor became the [Grok Build desktop app](https://grok.com/news/cursor-is-now-g
 Clone the reviewed release into the app's local plugin folder:
 
 ```bash
-git clone --depth 1 --branch v1.11.1 https://github.com/galleonlabs/hypergrok-trading-desk.git ~/.cursor/plugins/local/hypergrok
+git clone --depth 1 --branch v1.11.2 https://github.com/galleonlabs/hypergrok-trading-desk.git ~/.cursor/plugins/local/hypergrok
 ```
 
 Restart the app or run **Developer: Reload Window**, then check the skills, roles and rule under **Customize**. On an Enterprise plan, an admin must allow local plugins. These steps follow the [plugin documentation](https://docs.grok.com/build/agents-window/plugins) and have not been tested in the app. The plugin is also listed on [cursor.directory](https://cursor.directory/plugins/hypergrok).
@@ -34,7 +34,7 @@ It reads Hyperliquid's public `/info` endpoint only: price, funding, open intere
 
 ## When you want to trade
 
-Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. A [standing mandate](STANDING_MANDATE.md) is not honoured in the app: HyperGrok ships no check here that reads one, so every send keeps approval by ticket id.
+Add a testnet API wallet first and practise with play money; add a mainnet one when you decide to trade real money. The desk only ever asks for an API wallet key from your own secret store, never a seed phrase or main-wallet key; see [`hyperliquid-setup`](../skills/hyperliquid-setup/SKILL.md). Every trade goes idea, evidence, Risk Manager sign-off, your approval by ticket id, one send, reconciliation, review. A [standing mandate](STANDING_MANDATE.md) is not honoured in the app: HyperGrok ships no check here that reads one, so no send runs on one.
 
 Perpetual futures can liquidate an account. HyperGrok is documentation and instructions, not financial advice.
 

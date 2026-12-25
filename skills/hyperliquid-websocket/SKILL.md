@@ -3,7 +3,7 @@ name: hyperliquid-websocket
 description: Subscribe to every documented Hyperliquid WebSocket feed from the desk computer - compressed asset contexts and diff books, order book, trades, candles, best bid/offer, outcome updates, and per-account fills, orders, events, balances and TWAPs - with raw JSON, Python SDK and TypeScript examples, plus how to run a supervised watch that logs to a file and alerts. Read-only. Use for monitoring, fill notifications and any watch that polling would make expensive.
 license: MIT
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -66,13 +66,13 @@ ADDR = os.environ.get("HYPERLIQUID_ACCOUNT_ADDRESS")
 LOG = open("/workspace/trading-desk/watch/ws.log", "a")
 
 def on_msg(msg):
-    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "channel": msg.get("channel"), "data": msg.get("data")})
+    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "api": BASE, "account": ADDR, "channel": msg.get("channel"), "data": msg.get("data")})
     LOG.write(line + "\n"); LOG.flush()
     if msg.get("channel") == "userFills" and not msg["data"].get("isSnapshot"):
         for f in msg["data"]["fills"]:
             print(f"FILL {f['coin']} {f['side']} {f['sz']} @ {f['px']} fee {f['fee']} oid {f['oid']} cloid {f.get('cloid')}", flush=True)
 
-info = Info(BASE)                                   # skip_ws=False starts the socket thread
+info = Info(BASE, timeout=15)                       # starts the socket thread; add perp_dexs=["", "xyz"] to watch xyz:TSLA
 info.subscribe({"type": "activeAssetCtx", "coin": "ETH"}, on_msg)
 info.subscribe({"type": "bbo", "coin": "ETH"}, on_msg)
 if ADDR:
@@ -94,7 +94,7 @@ nohup python3 /workspace/trading-desk/watch/ws_watch.py >> /workspace/trading-de
 echo $! > /workspace/trading-desk/watch/ws_watch.pid
 ```
 
-Heartbeat check for a routine: `tail -1 /workspace/trading-desk/watch/ws.log` should be recent; if the pid is gone or the log exceeds the watch's staleness bound, mark the watch unavailable, restart it and complete the recovery below. A new PID or subscription acknowledgement does not prove that missed account activity has been recovered.
+Heartbeat check for a routine: `tail -1 /workspace/trading-desk/watch/ws.log` should be recent, its `api` should be the desk's network (`https://api.hyperliquid.xyz` is mainnet) and its `account` the one in `desk.md`. Without its settings this script watches testnet, and `"account": null` means it sends no fill or order alerts; a background shell may not load the file that sets them. If either is wrong, the pid is gone or the log exceeds the watch's staleness bound, mark the watch unavailable, fix the settings, restart it and complete the recovery below. A new PID or subscription acknowledgement does not prove that missed account activity has been recovered.
 
 ## TypeScript (`@nktkas/hyperliquid`)
 
@@ -104,6 +104,7 @@ const isTestnet = (process.env.HYPERLIQUID_NETWORK ?? "testnet") !== "mainnet";
 const transport = new WebSocketTransport({ isTestnet });     // auto-reconnect and re-subscribe by default
 const subs = new SubscriptionClient({ transport });
 const user = process.env.HYPERLIQUID_ACCOUNT_ADDRESS as `0x${string}`;
+console.log("watching", isTestnet ? "testnet" : "mainnet", user);
 
 await subs.activeAssetCtx({ coin: "ETH" }, (d) => console.log("mark", d.ctx.markPx));
 await subs.bbo({ coin: "ETH" }, (d) => console.log("bbo", d.bbo[0], d.bbo[1]));
@@ -122,7 +123,7 @@ Treat account events as prompts to reconcile, not proof of a gap-free history. O
 2. Fetch fresh `/info` account state, `frontendOpenOrders`, and order statuses for every outstanding ticket after reconnect. Recover `userFillsByTime` from an overlap before the last good time through the new reads, with pagination. At desk startup use the last durable reconciliation time; if it is absent or outside the retained history, say that coverage is unavailable.
 3. Merge REST history and streamed fills without double counting, using account/network plus `(time, coin, tid)` as the fill identity. Include snapshot fills not already processed. Preserve equal-timestamp boundaries when paging; a saturated page with no forward progress is incomplete evidence, not the end of history.
 4. Compare positions, orders, protection and proposal reservations. Separate responses are not atomic: if account activity occurs during the reads or they disagree, refresh the affected state. Keep unknown sends reserved and follow `desk-execution-protocol`; silence never resolves them.
-5. Record the recovery window, sources, timestamps and any unresolved gaps. Risk permits new risk only after coverage is complete, the account agrees with the reconciled journal, and a fresh capacity check passes. Report the recovery once. If evidence remains incomplete, keep new risk paused and route protection or exits through the normal approval gates using verified live state.
+5. If a UTC day ended inside the gap, check that day's loss against the daily loss stop too, because today's figure starts again at 00:00 and will not show it. If it was reached, set `status: no-new-risk` in `desk.md`. Read `pnlHistory` in `portfolio`'s `perpWeek` window (`perpMonth` past seven days; `week` or `month` on a unified or portfolio-margin account). Its samples can be hours apart, so settle a close call with the formula in `hyperliquid-account`, run from that day's 00:00 to the next, with the size and price at each end and that day's opening equity. Record the recovery window, sources, timestamps and any unresolved gaps. Risk permits new risk only after coverage is complete, the account agrees with the reconciled journal, and a fresh capacity check passes. Report the recovery once. If evidence remains incomplete, keep new risk paused and route protection or exits through the normal approval gates using verified live state.
 
 For a public price/book watch, refresh that market's snapshot and reset its condition baseline before reporting an unchanged result. A recovered price feed alone cannot restore account readiness.
 
@@ -130,7 +131,7 @@ For a public price/book watch, refresh that market's snapshot and reset its cond
 
 ```bash
 websocat -n wss://api.hyperliquid-testnet.xyz/ws <<'EOF'
-{"method":"subscribe","subscription":{"type":"allMids"}}
+{"method":"subscribe","subscription":{"type":"bbo","coin":"ETH"}}
 EOF
 ```
 

@@ -3,7 +3,7 @@ name: hyperliquid-account
 description: Read a Hyperliquid account from the desk computer - positions and margin, spot balances, open orders including trigger details, fills, funding paid, ledger updates, order status by oid or cloid, historical orders, portfolio history, fee tier, rate-limit budget, builder approvals, staking, lending, outcome balances, sub-accounts and vaults - with curl and Python SDK examples. Read-only, needs only the account address. Use for sizing inputs, book checks, reconciliation and reviews.
 license: MIT
 metadata:
-  version: "1.0.4"
+  version: "1.0.5"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -25,7 +25,7 @@ from hyperliquid.info import Info
 from hyperliquid.utils import constants
 from hyperliquid.utils.types import Cloid
 NETWORK = os.environ.get("HYPERLIQUID_NETWORK", "testnet")
-info = Info(constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL, skip_ws=True)
+info = Info(constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL, skip_ws=True, timeout=15)
 ADDR = os.environ["HYPERLIQUID_ACCOUNT_ADDRESS"]
 ```
 
@@ -39,9 +39,20 @@ hl "{\"type\":\"clearinghouseState\",\"user\":\"$ADDR\"}" | jq '{
               liquidationPx, marginUsed, leverage, maxLeverage, cumFunding: .cumFunding.sinceOpen}]}'
 ```
 
+**HIP-3 dexs are separate.** Without `dex`, `clearinghouseState`, `openOrders` and `frontendOpenOrders` answer for the main dex only, and nothing says that positions and stops elsewhere are missing. Repeat all three for each HIP-3 dex the account uses, with `"dex":"xyz"` in the body or `dex="xyz"` in the Python calls. `python3 scripts/account_read.py --address "$ADDR"` (add `--testnet` there) lists the positions on every dex but not the orders, so also read the dex of every allowed market and open ticket.
+
 Python: `info.user_state(ADDR)`. `szi` is signed size; `leverage` is `{type: cross|isolated, value, rawUsd?}`; `crossMarginSummary` mirrors `marginSummary` for the cross portion. Margin ratio for a book check: `crossMaintenanceMarginUsed / crossMarginSummary.accountValue` (`marginSummary` also counts isolated margin).
 
-Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts: unified and portfolio-margin accounts show all balances and holds in `spotClearinghouseState`, and their per-DEX `clearinghouseState` is not meaningful by itself. Check the mode's documented collateral basis and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as universal free margin: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
+Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADDR}` returns `default`, `disabled`, `unifiedAccount`, `portfolioMargin` or `dexAbstraction`. Record it with the sizing inputs. The separate spot/perp balance model must not be assumed for unified, portfolio-margin or DEX-abstraction accounts: unified and portfolio-margin accounts show all balances and holds in `spotClearinghouseState`, and their per-DEX `clearinghouseState` is not meaningful by itself.
+
+**Unified account**, the mode Hyperliquid recommends for most users: work per collateral token (USDC for the main dex and `xyz`; `collateralToken` in that dex's `meta` for others).
+
+- Equity is that token's `total` in `spotClearinghouseState`, minus what the account has borrowed of it (`borrow.value` in `borrowLendUserState`). `total` already includes open PnL, so add nothing to it. `accountValue` can be a small fraction of it, and is near zero on a flat account. (In standard mode, equity is `accountValue` minus any borrowed USDC that was moved to the perp side.)
+- Free margin is the smaller of `total - hold` and `activeAssetData`'s `availableToTrade` for the side being opened.
+- Margin ratio is `crossMaintenanceMarginUsed` added up over every dex that uses the token, divided by `total` minus the `marginUsed` of its isolated positions.
+- With positions in several collateral tokens, size each trade on its own token's equity, check total open risk against the smallest of those equities, and report the highest ratio.
+
+For portfolio margin and DEX abstraction, check the mode's documented collateral basis and compare with `activeAssetData` for trading capacity. Do not add spot USDC to perp equity or use `spot total - hold` as free margin in any other mode: collateral can be shared, and a balance alone does not establish capacity. If the mode's equity or margin interpretation cannot be verified, report it as unavailable and reject new risk.
 
 ## Spot balances
 
@@ -88,7 +99,7 @@ hl "{\"type\":\"userFunding\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq '.[
 hl "{\"type\":\"userNonFundingLedgerUpdates\",\"user\":\"$ADDR\",\"startTime\":$START}" | jq '.[] | {time, type: .delta.type, delta}'
 ```
 
-Funding `usdc` is signed from the account's point of view. Ledger updates cover deposits, withdrawals, transfers, liquidations and vault flows. Python: `info.user_funding_history(ADDR, start_ms)`, `info.user_non_funding_ledger_updates(ADDR, start_ms)`.
+Funding `usdc` is signed from the account's point of view. Both reads return at most 500 rows, oldest first, and do not say when more are left: three markets held for a week already pass that. Repeat with `startTime` = the last `time` received until a page is short, and drop the repeated rows. Ledger updates cover deposits, withdrawals, transfers, liquidations and vault flows. Python: `info.user_funding_history(ADDR, start_ms)`, `info.user_non_funding_ledger_updates(ADDR, start_ms)`.
 
 ## Historical orders and TWAP fills
 
@@ -109,7 +120,27 @@ hl "{\"type\":\"userRole\",\"user\":\"$ADDR\"}" | jq .
 hl "{\"type\":\"extraAgents\",\"user\":\"$ADDR\"}" | jq '.[] | {address, name, validUntil}'
 ```
 
-`portfolio` gives PnL and account-value history per period (`day`, `week`, `month`, `allTime`, and perp-only variants); `userFees` gives the account's base taker (`userCrossRate`) and maker (`userAddRate`) rates; apply the documented referral, collateral, stable-pair and HIP-3 deployer/growth modifiers for the chosen market before estimating costs, then reconcile actual `fee` and `feeToken` from fills; `userRateLimit` shows the address's action budget (`nRequestsUsed`, `nRequestsCap`, `cumVlm`); `userRole` classifies an address (`user`, `agent`, `vault`, `subAccount`, `missing`); `extraAgents` lists approved API wallets with expiry. Python: `info.portfolio(ADDR)`, `info.user_fees(ADDR)`, `info.user_rate_limit(ADDR)`, `info.user_role(ADDR)`, `info.extra_agents(ADDR)`.
+`portfolio` gives PnL and account-value history per period (`day`, `week`, `month`, `allTime`, and perp-only variants); `userFees` gives the account's base taker (`userCrossRate`) and maker (`userAddRate`) rates; apply the documented referral, collateral, stable-pair and HIP-3 modifiers for the chosen market before estimating costs (HIP-3: read `deployerFeeScale` and `growthMode` in that dex's `meta`; multiply the rate by the scale plus 1 below 1.0, or by twice the scale from 1.0 up, then by 0.1 if growth mode is `enabled`, so `xyz:GOLD` at 1.0 pays 0.09% where BTC pays 0.045%), then reconcile actual `fee` and `feeToken` from fills; `userRateLimit` shows the address's action budget (`nRequestsUsed`, `nRequestsCap`, `cumVlm`); `userRole` classifies an address (`user`, `agent`, `vault`, `subAccount`, `missing`); `extraAgents` lists approved API wallets with expiry. Python: `info.portfolio(ADDR)`, `info.user_fees(ADDR)`, `info.user_rate_limit(ADDR)`, `info.user_role(ADDR)`, `info.extra_agents(ADDR)`.
+
+Day PnL for a daily loss stop comes from the same history. `day` and `perpDay` are rolling windows that end now, so their last value is not today's result; measure from 00:00 UTC:
+
+```bash
+W=perpDay   # standard mode; use W=day under unifiedAccount or portfolioMargin
+hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq --arg w "$W" '((now/86400|floor)*86400000) as $midnight | .[] | select(.[0]==$w) | .[1]
+  | (.pnlHistory | map({t: .[0], v: (.[1]|tonumber)})) as $pnl | (.accountValueHistory | map({t: .[0], v: (.[1]|tonumber)})) as $value
+  | (($value | map(select(.t <= $midnight)) | last | select(. and .v > 0)) // ($value | map(select(.t > $midnight and .v > 0)) | first)) as $start
+  | {equity: $start.v, equity_at: (if $start then ($start.t/1000|todate) else null end),
+     day_pnl: [($pnl | map(select(.t <= $midnight)) | last), ($pnl | map(select(.t > $midnight)) | first) | select(.)
+               | {since: (.t/1000|todate), pnl: ($pnl[-1].v - .v), pct: (if $start then ($pnl[-1].v - .v) / $start.v * 100 else null end)}]}'
+```
+
+Samples can be more than two hours apart, so it prints two figures: since the last sample before midnight and since the first one after. Neither is exact. The first can carry some of yesterday's result, and both can miss a move between the two samples. Take the worse one. When they fall on different sides of the stop, or the account traded or its markets moved sharply between the samples, settle the figure before a PASS on new risk or a suspension:
+
+`day PnL = size now x mark - size at 00:00 x price at 00:00 + sells - buys - fees + funding`
+
+Add it up over every market held or traded since 00:00 UTC, with short sizes negative. Sells and buys are price x size from `userFillsByTime`, fees come from the same fills and funding from `userFunding`. Size at 00:00 is `startPosition` on that market's first fill since then, or the size now if there is none; the price is the open of the 00:00 candle. Do not use `closedPnl` or `entryPx`: both count from the entry, not from midnight. With `W=day`, include spot: count each token once, take out tokens moved in or out since 00:00 (`userNonFundingLedgerUpdates`), and skip fees charged in that token, because the balance already shows them. If it cannot be settled, that is `missing input`.
+
+`equity` is the last sample before midnight, or the first funded one after it when the account was empty then. A deposit later in the day does not change the base: the stop stays a percentage of start-of-day equity, and only the user resets it, in writing. A suspended mandate stays suspended until 00:00 UTC. Do not use the change in account value: deposits, withdrawals and collateral moves distort it. `perpDay` includes HIP-3 dexs and leaves out spot. `day` counts every coin the account holds, so on a unified account that base can be far above the equity the desk sizes on: divide the loss by the smaller of `equity` and the unified equity above.
 
 Per-market account data (leverage setting, available to trade, max trade sizes) without opening a position: `hl "{\"type\":\"activeAssetData\",\"user\":\"$ADDR\",\"coin\":\"ETH\"}"`.
 
@@ -130,11 +161,11 @@ These reads confirm a guided procedure before and after the user performs it (`h
 
 ## Book check recipe (Risk Manager)
 
-1. `clearinghouseState` for equity, positions, margin, liquidation prices.
-2. `frontendOpenOrders` for protection (reduce-only triggers per position) and orphans.
+1. `clearinghouseState` for equity (unified account: the rule above), positions, margin, liquidation prices, on the main dex and each HIP-3 dex the account uses.
+2. `frontendOpenOrders` on the same dexs for protection (reduce-only triggers per position) and orphans.
 3. `metaAndAssetCtxs` for mark prices to compute liquidation distance.
 4. `userFunding` since start of day for funding paid.
-5. `portfolio` or the journal for start-of-day equity, to compute day PnL against the daily loss stop.
+5. Day PnL since 00:00 UTC from `portfolio` (command above), against the daily loss stop.
 
 Report per `desk-risk-limits` section 3.
 

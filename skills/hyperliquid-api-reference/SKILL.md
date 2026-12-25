@@ -3,7 +3,7 @@ name: hyperliquid-api-reference
 description: Look up Hyperliquid /info requests, /exchange actions, signing schemes, asset IDs, HIP-4 outcomes, tick and lot rules, rate limits and WebSocket subscriptions. Use before writing a call or to interpret an order status or error. Includes links to the official documentation.
 license: MIT
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
   author: Galleon Labs
   category: hyperliquid
   docs: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api
@@ -56,7 +56,8 @@ Every documented request type, action and subscription was inventoried against t
 | `userFees` | `user` | `{userCrossRate, userAddRate, userSpotCrossRate, userSpotAddRate, feeSchedule, activeReferralDiscount, activeStakingDiscount}` |
 | `userRateLimit` | `user` | `{cumVlm, nRequestsUsed, nRequestsCap, nRequestsSurplus}` |
 | `userRole` | `user` | `{role: missing\|user\|agent\|vault\|subAccount, data?}` |
-| `extraAgents` | `user` | `[{address, name, validUntil}]` |
+| `extraAgents` | `user` | `[{address, name, validUntil}]`, named agents only; not on the info pages |
+| `userAuthState` | `user` | `{slhPubKey}` (`null` if unset) |
 | `activeAssetData` | `user, coin` | `{leverage, maxTradeSzs:[buy,sell], availableToTrade:[buy,sell], markPx}` |
 | `maxBuilderFee` | `user, builder` | integer (tenths of a bp) |
 | `subAccounts` | `user` | `[{name, subAccountUser, master, clearinghouseState, spotState}]` |
@@ -77,7 +78,7 @@ Every documented request type, action and subscription was inventoried against t
 | `tokenDetails` | `tokenId` | supply, prices, genesis and deploy details |
 | `perpDeployAuctionStatus`, `spotPairDeployAuctionStatus`, `spotDeployState` | `user` for the last | deploy gas auctions and a deployer's state |
 | `gossipPriorityAuctionStatus` | | `[[currentWinnerIps], [auction per slot {startTimeSeconds, durationSeconds, startGas, currentGas, endGas}]]` |
-| `exchangeStatus`, `extraAgents`, `maxMarketOrderNtls`, `twapHistory`, `userTwapSliceFillsByTime`, `webData2`, `vaultSummaries`, `leadingVaults`, `userToMultiSigSigners`, `validatorSummaries` | | not on the info pages; each answered an unsigned mainnet read on 2026-12-13. Verify the shape live before relying on one |
+| `exchangeStatus`, `maxMarketOrderNtls`, `twapHistory`, `userTwapSliceFillsByTime`, `webData2`, `vaultSummaries`, `leadingVaults`, `userToMultiSigSigners`, `validatorSummaries` | | not on the info pages; each answered an unsigned mainnet read on 2026-12-13. Verify the shape live before relying on one |
 
 Pagination for time-ranged reads: 500 items per response for ledger/funding style queries; use the last `time` as the next `startTime`.
 
@@ -88,7 +89,7 @@ L1 actions are signed by the API wallet (an "agent") or the account; user-signed
 | action | params | scheme | desk |
 | --- | --- | --- | --- |
 | `order` | `orders:[{a,b,p,s,r,t,c?}], grouping: na\|normalTpsl\|positionTpsl\|{p}, builder?: {b, f, s?}` | L1 | ticket |
-| `cancel` / `cancelByCloid` | `cancels:[{a,o}]` / `cancels:[{asset, cloid}]`, each with `f?: true` (fast). `f` is rejected on a stop or take-profit; leave it out rather than sending false | L1 | ticket |
+| `cancel` / `cancelByCloid` | `cancels:[{a,o}], f?` / `cancels:[{asset, cloid}], f?`. `f: true` (fast) covers the whole action and is rejected on a stop or take-profit; leave it out rather than sending false | L1 | ticket |
 | `modify` / `batchModify` | `oid (or cloid), order, a?` / `modifies:[{oid, order}], a?`; without `a` (always_place, omitted when false) the new order must be non-trigger and rest (`Alo`, or a non-executable `Gtc` overridden to `Alo`) | L1 | ticket, resting limits only |
 | `scheduleCancel` | `time? (ms >= now+5s)` | L1 | ticket, on request |
 | `updateLeverage` | `asset, isCross, leverage` | L1 | ticket |

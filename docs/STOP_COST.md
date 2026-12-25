@@ -48,8 +48,8 @@ size              = round_down(risk_usd / stressed_distance, szDecimals)
 
 `slip_bps` is the largest of three numbers, and the output names the one that applied:
 
-+ a floor, 10 bps of the entry price by default, the desk's convention (`--slip-bps` changes it; `--slip-bps 0` leaves the other two);
-+ the current spread, the minimum section 2.2 allows;
++ a floor, 10 bps of the entry price by default, the desk's minimum in section 2.2 (`--slip-bps` changes it; `--slip-bps 0` leaves the other two);
++ the current spread;
 + the live book's impact: the drawn-stop size walked through the side a triggered stop hits, measured from the current mid. When twenty levels at full precision do not hold that size, the book is re-read at a coarser price resolution, which moves a fill by up to one bucket, and the output names the resolution. When no page holds it, the impact is a floor rather than a total and the output says the budget is unproven.
 
 Fees are charged at the taker rate on both legs, as the desk does. The exit of a triggered stop always pays taker; the entry is charged taker too, so the budget still holds if a limit entry crosses the book. The rate defaults to 0.045%, Hyperliquid's base perp tier. Volume tiers, staking and referral discounts lower it; pass your own rate with `--taker-fee`. HIP-3 markets such as `xyz:TSLA` set their own fees, so the script requires `--taker-fee` for them.

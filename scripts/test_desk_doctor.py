@@ -223,6 +223,28 @@ class DeskDoctorTest(unittest.TestCase):
             checks = desk_doctor.check_workspace(root)
             self.assertEqual([check.status for check in checks], ["PASS", "WARN"])
 
+    def test_missing_working_folders_fail(self):
+        with tempfile.TemporaryDirectory() as root:
+            check = desk_doctor.check_workspace(root)[0]
+        self.assertEqual((check.status, check.name), ("FAIL", "desk folders"))
+
+    def test_risk_limits_are_judged_by_the_file(self):
+        for line, written, status, detail in (("not yet written", False, "WARN", "research-only"), ("v1", False, "WARN", "research-only"),
+                                              ("not yet written", True, "WARN", "update that line"), ("v1", True, "PASS", "present")):
+            with self.subTest(line=line, written=written), tempfile.TemporaryDirectory() as root:
+                with open(os.path.join(root, "desk.md"), "w", encoding="utf-8") as handle:
+                    handle.write(f"- risk limits: {line}\n")
+                if written:
+                    open(os.path.join(root, "risk-limits.md"), "w", encoding="utf-8").close()
+                check = next(check for check in desk_doctor.check_workspace(root) if check.name == "risk limits")
+                self.assertEqual(check.status, status)
+                self.assertIn(detail, check.detail)
+
+    def test_an_unreachable_api_fails(self):
+        for outcome in ({"side_effect": OSError("offline")}, {"return_value": {}}):
+            with self.subTest(outcome=outcome), patch.object(desk_doctor, "post_info", **outcome):
+                self.assertEqual(desk_doctor.check_public_api("https://example.invalid", 1).status, "FAIL")
+
     def test_workspace_rejects_key_like_material(self):
         with tempfile.TemporaryDirectory() as root:
             for path in desk_doctor.REQUIRED_DESK_DIRS:
@@ -274,6 +296,7 @@ class DeskDoctorTest(unittest.TestCase):
             ("# Desk record\n\n" + block, "PASS", "above the default ceilings: max risk per trade"),
             ("# Desk record\n\n" + block.replace("- max leverage: 5x\n", ""), "FAIL", "max leverage: missing"),
             ("# Desk record\n\n" + block + "- standing mandate: revoked\n", "PASS", "revoked"),
+            ("# Desk record\n\n" + block.replace(today, "2026-01-02") + "- expires: 2026-01-03\n", "WARN", "expired"),
         )
         for text, status, detail in cases:
             with self.subTest(detail=detail), tempfile.TemporaryDirectory() as root:

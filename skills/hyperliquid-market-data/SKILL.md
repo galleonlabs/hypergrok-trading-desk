@@ -3,7 +3,7 @@ name: hyperliquid-market-data
 description: Read live Hyperliquid market data from the desk computer with curl or the Python SDK - mid, mark and oracle prices, order book depth, funding (current, predicted, historical), open interest, volume, candles, perp and spot metadata, margin tiers, HIP-4 outcome markets, market categories, HIP-3 dex limits, lending reserves, and how to save datasets for the strategy lab. Read-only, no key. Use for any market brief, depth read, funding question or data pull.
 license: MIT
 metadata:
-  version: "1.4.1"
+  version: "1.4.2"
   author: Galleon Labs
   category: hyperliquid
   network-default: mainnet-for-reads
@@ -23,7 +23,7 @@ Python header (SDK):
 ```python
 from hyperliquid.info import Info
 from hyperliquid.utils import constants
-info = Info(constants.MAINNET_API_URL, skip_ws=True)     # TESTNET_API_URL for testnet
+info = Info(constants.MAINNET_API_URL, skip_ws=True, timeout=15)     # TESTNET_API_URL for testnet; add perp_dexs=["", "xyz"] to read xyz:TSLA
 ```
 
 ## Read-only snapshot contract

@@ -190,8 +190,13 @@ class AccountReadTest(unittest.TestCase):
         self.assertIsNone(shared["equity"]["bound"])
         self.assertIn("not summed", equity_line(shared))
 
+    def test_testnet_dex_names_are_accepted(self):
+        # All three were live on testnet on 2026-12-25; a lower-case rule made every testnet read fail.
+        self.assertEqual(account_read.dex_names([None, {"name": "TOON"}, {"name": "i<3fl"}, {"name": "xyz"}]), ["", "TOON", "i<3fl", "xyz"])
+
     def test_malformed_perp_dexs_and_clearinghouse_raise(self):
-        for payload in ([], [{"name": "xyz"}], [None, {"name": "XYZ"}], [None, {"name": "xyz"}, {"name": "xyz"}]):
+        for payload in ([], [{"name": "xyz"}], [None, {"name": "two words"}], [None, {"name": ""}], [None, {"name": "xyz\x1b"}],
+                        [None, {"name": "xyz"}, {"name": "xyz"}]):
             with self.subTest(payload=payload), self.assertRaises(ValueError):
                 account_read.dex_names(payload)
 

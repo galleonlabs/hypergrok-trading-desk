@@ -2,6 +2,7 @@
 """Run the published order code against stand-ins: no SDK, wallet, signature or venue."""
 import ast
 import json
+import os
 import shutil
 import subprocess
 from contextlib import redirect_stdout
@@ -57,7 +58,8 @@ class OfflineExchange:
         return {'status': 'ok', 'response': {'type': 'default'}}
 
     def _post_action(self, action, signature, nonce):
-        return self.post('offline', {'nonce': nonce, 'expiresAfter': self.expires_after, 'name': action['type']})
+        return self.post('offline', {'nonce': nonce, 'expiresAfter': self.expires_after, 'name': action['type'],
+                                     'action': action, 'signature': signature})
 
     def __getattr__(self, name):
         return lambda *args, **options: self.post('offline', {
@@ -79,7 +81,7 @@ OFFLINE_MODULES = {
     'hyperliquid.info': SimpleNamespace(Info=lambda *_, **options: offline_info(**options)),
     'hyperliquid.utils': SimpleNamespace(constants=SimpleNamespace(MAINNET_API_URL='mainnet', TESTNET_API_URL='testnet')),
     'hyperliquid.utils.signing': SimpleNamespace(
-        get_timestamp_ms=lambda: NOW, sign_l1_action=lambda *_: 'offline-signature',
+        get_timestamp_ms=lambda: NOW, sign_l1_action=lambda _wallet, action, _vault, nonce, expires_after, _mainnet: (action, nonce, expires_after),
         float_to_wire=lambda value: f"{Decimal(f'{value:.8f}').normalize():f}"),
     'hyperliquid.utils.types': SimpleNamespace(
         Cloid=SimpleNamespace(from_str=lambda raw: SimpleNamespace(to_raw=lambda: raw))),
@@ -153,13 +155,24 @@ class PublishedSendsTest(unittest.TestCase):
                     for payload in sent:
                         self.assertEqual(payload['expiresAfter'], deadline)
                         self.assertIn(f"nonce {payload['nonce']} expiresAfter {deadline}", payload['printed'])
+                        if 'signature' in payload:
+                            self.assertEqual(payload['signature'], (payload['action'], payload['nonce'], deadline))
                         cloids = [order['cloid'].to_raw() for order in orders_in(payload)]
                         self.assertEqual(len(set(cloids)), len(cloids), 'one cloid per order')
                         for cloid in cloids:
                             self.assertIn(cloid, payload['printed'], 'every cloid is printed before the send')
-        for line in ('const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);', 'if (deadline <= Date.now()) throw',
+        for line in ('const ticketExpiryMs = 0;', 'console.log("expiresAfter", deadline); return deadline;',
+                     'console.log("nonce", nonce); return nonce;',
+                     'const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);', 'if (deadline <= Date.now()) throw',
                      'new ExchangeClient({ transport, wallet, defaultExpiresAfter, nonceManager })'):
             self.assertIn(line, text)
+
+    def test_every_client_has_a_timeout(self):
+        clients = [line for path in sorted((ROOT / 'skills').glob('*/SKILL.md')) for line in path.read_text().splitlines()
+                   if re.match(r'(info = Info|exchange = Exchange)\(', line)]
+        self.assertEqual(len(clients), 6)
+        for line in clients:
+            self.assertIn('timeout=15)', line)
 
     def test_the_market_style_order_is_immediate_and_bounded(self):
         (payload,), _, _ = run_published(self.block('slippage', '"Ioc"', 'reduce_only=False'), published_header())
@@ -176,9 +189,8 @@ class PublishedSendsTest(unittest.TestCase):
                 _, is_buy, amount, worst, kind = payload['args']
                 self.assertEqual((is_buy, amount), (buys, 0.5))
                 self.assertTrue(payload['options']['reduce_only'])
-                self.assertEqual(kind['trigger']['tpsl'], 'sl')
-                trigger = kind['trigger']['triggerPx']
-                self.assertTrue(worst > trigger if buys else worst < trigger)
+                self.assertEqual((kind['trigger']['tpsl'], kind['trigger']['isMarket']), ('sl', True))
+                self.assertAlmostEqual(worst / kind['trigger']['triggerPx'], 1.05 if buys else 0.95, places=3)
         (payload,), _, _ = run_published(self.block('normalTpsl'), published_header())
         entry, *children = payload['args'][0]
         self.assertEqual(payload['options'], {'grouping': 'normalTpsl'})
@@ -187,9 +199,15 @@ class PublishedSendsTest(unittest.TestCase):
         for child in children:
             self.assertEqual((child['is_buy'], child['reduce_only'], child['sz']), (False, True, entry['sz']))
             trigger = child['order_type']['trigger']
+            self.assertTrue(trigger['isMarket'])
             triggers[trigger['tpsl']] = trigger['triggerPx']
-            self.assertLess(child['limit_px'], trigger['triggerPx'])
+            self.assertAlmostEqual(child['limit_px'] / trigger['triggerPx'], {'sl': 0.95, 'tp': 0.99}[trigger['tpsl']], places=3)
         self.assertTrue(triggers['sl'] < entry['limit_px'] < triggers['tp'])
+        scope = published_header()
+        for block in python_blocks('advanced'):
+            if 'def send_l1' in block or '"trailingStop"' in block:
+                sent, _, _ = run_published(block, scope)
+        self.assertEqual((sent[0]['action']['reduceOnly'], sent[0]['action']['isBuy']), (True, False))
 
     def test_only_an_answer_from_the_exchange_reads_as_a_rejection(self):
         reader, = [block for block in python_blocks('orders') if 'ACTION REJECTED' in block]
@@ -201,7 +219,8 @@ class PublishedSendsTest(unittest.TestCase):
             (ok({'filled': {'totalSz': '1', 'avgPx': '2', 'oid': 3}}, {'error': 'x'}), 'filled 1 @ 2 oid 3\nREJECTED: x\n'),
             ({'status': 'err', 'response': 'no'}, 'ACTION REJECTED'),
             (ok({'new': 1}), 'UNKNOWN STATUS, do not resend'),
-            ({'status': 'ok', 'response': {}}, 'UNKNOWN STATUS, do not resend'),
+            ({'status': 'ok', 'response': {}}, 'UNKNOWN STATUS, do not resend'), (ok(), 'UNKNOWN STATUS, do not resend'),
+            ({'status': 'ok', 'response': {'type': 'default'}}, 'success\n'),
             ({'error': 'Could not parse JSON: <html>'}, 'UNKNOWN RESULT, do not resend'),
             (None, 'UNKNOWN RESULT, do not resend'), ([], 'UNKNOWN RESULT, do not resend'),
         ):
@@ -209,7 +228,7 @@ class PublishedSendsTest(unittest.TestCase):
                 self.assertTrue(run_published(reader, {'res': reply})[1].startswith(expected))
 
 
-@unittest.skipUnless(shutil.which('jq'), 'jq is not installed')
+@unittest.skipUnless(shutil.which('jq') or os.environ.get('CI'), 'jq is not installed')
 class PublishedDayPnlTest(unittest.TestCase):
     MIDNIGHT = NOW // 86_400_000 * 86_400_000
 
@@ -226,12 +245,17 @@ class PublishedDayPnlTest(unittest.TestCase):
         return result['equity'], [(row['pnl'], row['pct'] and round(row['pct'], 6)) for row in result['day_pnl']]
 
     def test_figures_run_from_both_sides_of_midnight(self):
-        self.assertEqual(self.day_pnl([(-700, 5), (-106, 50), (34, -100), (300, -250)], [(-106, 10_000), (300, 9_700)]),
+        self.assertEqual(self.day_pnl([(-700, 5), (-106, 50), (34, -100), (300, -250)],
+                                      [(-700, 20_000), (-106, 10_000), (34, 9_850), (300, 9_700)]),
                          (10_000, [(-300, -3), (-150, -1.5)]))
 
     def test_an_account_funded_today_uses_its_first_funded_value(self):
         self.assertEqual(self.day_pnl([(-106, 0), (34, 0), (300, -20)], [(-106, 0), (34, 0), (90, 1_000), (300, 980)]),
                          (1_000, [(-20, -2), (-20, -2)]))
+
+    def test_equity_withdrawn_before_midnight_is_not_the_base(self):
+        self.assertEqual(self.day_pnl([(-106, 0), (34, 0), (300, -50)], [(-700, 10_000), (-106, 0), (34, 0), (90, 1_000), (300, 950)]),
+                         (1_000, [(-50, -5), (-50, -5)]))
 
     def test_an_empty_account_has_no_percentage(self):
         self.assertEqual(self.day_pnl([(-106, 0), (34, 0)], [(-106, 0), (34, 0)]), (None, [(0, None), (0, None)]))

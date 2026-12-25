@@ -62,7 +62,6 @@ exchange = Exchange(eth_account.Account.from_key(load_key()), BASE, account_addr
 
 def set_deadline():                                           # a minute from now, never past the ticket's expiry
     exchange.set_expires_after(min(get_timestamp_ms() + 60_000, TICKET_EXPIRY_MS))
-
 def post_with_deadline(path, payload, post=exchange.post):
     nonce, deadline = payload["nonce"], payload["expiresAfter"] or 0
     if deadline <= nonce:
@@ -202,7 +201,8 @@ Without the raw `always_place` flag (which the SDK's `modify_order` never sets a
 
 ```python
 answered = isinstance(res, dict) and res.get("status") == "ok"
-for st in res["response"].get("data", {}).get("statuses", [res]) if answered else []:
+default = ["success"] if answered and res["response"].get("type") == "default" else [res]   # leverage and noop replies carry no statuses
+for st in (res["response"].get("data", {}).get("statuses") or default) if answered else []:
     if "resting" in st:      print("resting oid", st["resting"]["oid"])
     elif "filled" in st:     print("filled", st["filled"]["totalSz"], "@", st["filled"]["avgPx"], "oid", st["filled"]["oid"])
     elif st in ("waitingForTrigger", "waitingForFill", "success"): print(st)
@@ -211,7 +211,7 @@ for st in res["response"].get("data", {}).get("statuses", [res]) if answered els
 if not answered: print("ACTION REJECTED:" if isinstance(res, dict) and res.get("status") == "err" else "UNKNOWN RESULT, do not resend:", res)
 ```
 
-Then reconcile: `info.query_order_by_cloid(ACCOUNT, cloid)`, `info.open_orders(ACCOUNT)`, `info.user_fills(ACCOUNT)`, `info.user_state(ACCOUNT)` (`hyperliquid-account`).
+Trailing-stop and TWAP replies have their own shapes (`hyperliquid-advanced`). Then reconcile: `info.query_order_by_cloid(ACCOUNT, cloid)`, `info.open_orders(ACCOUNT)`, `info.user_fills(ACCOUNT)`, `info.user_state(ACCOUNT)` (`hyperliquid-account`).
 
 ## TypeScript (`@nktkas/hyperliquid`)
 

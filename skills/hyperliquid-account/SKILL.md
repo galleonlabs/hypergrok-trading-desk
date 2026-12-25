@@ -116,14 +116,20 @@ Day PnL for a daily loss stop comes from the same history. `day` and `perpDay` a
 ```bash
 W=perpDay   # standard mode; use W=day under unifiedAccount or portfolioMargin
 hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq --arg w "$W" '((now/86400|floor)*86400000) as $midnight | .[] | select(.[0]==$w) | .[1]
-  | (.pnlHistory | map({t: .[0], v: (.[1]|tonumber)})) as $pnl | (.accountValueHistory | map({t: .[0], v: (.[1]|tonumber)}) | map(select(.v > 0))) as $value
-  | (($value | map(select(.t <= $midnight)) | last) // ($value | first)) as $start
+  | (.pnlHistory | map({t: .[0], v: (.[1]|tonumber)})) as $pnl | (.accountValueHistory | map({t: .[0], v: (.[1]|tonumber)})) as $value
+  | (($value | map(select(.t <= $midnight)) | last | select(. and .v > 0)) // ($value | map(select(.t > $midnight and .v > 0)) | first)) as $start
   | {equity: $start.v, equity_at: (if $start then ($start.t/1000|todate) else null end),
      day_pnl: [($pnl | map(select(.t <= $midnight)) | last), ($pnl | map(select(.t > $midnight)) | first) | select(.)
                | {since: (.t/1000|todate), pnl: ($pnl[-1].v - .v), pct: (if $start then ($pnl[-1].v - .v) / $start.v * 100 else null end)}]}'
 ```
 
-Samples can be more than two hours apart, so it prints two figures: since the last sample before midnight and since the first one after. Neither is exact. The first can carry some of yesterday's result, and both can miss a move between the two samples. Take the worse one for new risk. When they fall on different sides of the stop, or the account traded or its markets moved sharply between the samples, settle it from `userFillsByTime` and `userFunding` since 00:00 UTC and the change in value of what was held at midnight, before journaling a suspension. `equity` is the first funded value when the account was empty at midnight; after a large deposit today, judge the loss against the equity that carried it. Do not use the change in account value: deposits, withdrawals and collateral moves distort it. `perpDay` includes HIP-3 dexs and leaves out spot.
+Samples can be more than two hours apart, so it prints two figures: since the last sample before midnight and since the first one after. Neither is exact. The first can carry some of yesterday's result, and both can miss a move between the two samples. Take the worse one. When they fall on different sides of the stop, or the account traded or its markets moved sharply between the samples, settle the figure before a PASS on new risk or a suspension:
+
+`day PnL = closedPnl - fees + funding since 00:00 UTC + unrealised PnL now - unrealised PnL at 00:00 UTC`
+
+Fills come from `userFillsByTime` and funding from `userFunding`. `closedPnl` counts from the entry price, not from midnight, so the last term is required: for each position held at midnight, signed size x (the 00:00 candle's open - entry price). If it cannot be settled, that is `missing input`.
+
+`equity` is the last sample before midnight, or the first funded one after it when the account was empty then. A deposit later in the day does not change the base: the stop stays a percentage of start-of-day equity, and only the user resets it, in writing. Do not use the change in account value: deposits, withdrawals and collateral moves distort it. `perpDay` includes HIP-3 dexs and leaves out spot.
 
 Per-market account data (leverage setting, available to trade, max trade sizes) without opening a position: `hl "{\"type\":\"activeAssetData\",\"user\":\"$ADDR\",\"coin\":\"ETH\"}"`.
 

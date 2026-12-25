@@ -39,7 +39,7 @@ Run every item and write the result under `## execution` before sending. Any fai
 
 ## Unknown results
 
-A timeout, connection reset, HTTP 5xx, a reply that cannot be read, or a client exception after the request left the machine is an **unknown result**. The TypeScript client's `ApiRequestError` is not one: it carries the exchange's answer. Treat it as possibly executed:
+A timeout, connection reset, HTTP 5xx, a reply that cannot be read, or a client exception after the request left the machine is an **unknown result**. The TypeScript client's `ApiRequestError` carries the exchange's answer, but it is thrown when any one leg fails, so other legs may be live: read every status in `error.response` before calling it a rejection. Treat it as possibly executed:
 
 1. Do not resend.
 2. Query `orderStatus` for the cloid; check `openOrders` and `userFills` for it; check `clearinghouseState` for a position change.

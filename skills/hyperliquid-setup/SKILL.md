@@ -146,7 +146,7 @@ base = constants.MAINNET_API_URL if network == "mainnet" else constants.TESTNET_
 account = os.environ["HYPERLIQUID_ACCOUNT_ADDRESS"]
 agent_addr = eth_account.Account.from_key(load_key()).address   # derived locally, key never printed
 
-info = Info(base, skip_ws=True)
+info = Info(base, skip_ws=True, timeout=15)
 role = info.user_role(agent_addr)                       # {"role": "agent", "data": {"user": "0x..."}} when approved
 agents = info.extra_agents(account)                     # named agents: [{"address","name","validUntil"}, ...]
 named = next((a for a in agents if a["address"].lower() == agent_addr.lower()), None)
@@ -167,7 +167,7 @@ Ready means: `role=agent`, `approved_for_account=True`, `validUntil` in the futu
 
 ## 6. Rotation and revocation
 
-- Revoke: the user removes the API wallet on the app's `/API` page. Confirm with `userRole` that it is no longer an `agent`; do not test with a send.
+- Revoke: the user removes the API wallet on the app's `/API` page. Confirm on that page, and with `userRole` that it is no longer an `agent`; do not test with a send.
 - Rotate: revoke, create a new API wallet (4.1), replace the secret (4.2), rerun the readiness check. Journal the time.
 - Suspected misuse: revoke first, investigate second (`desk-incident-response` playbook G).
 

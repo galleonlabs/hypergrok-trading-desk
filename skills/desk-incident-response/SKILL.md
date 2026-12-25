@@ -70,7 +70,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 Signs: orders or fills the desk did not send, leverage changes nobody approved, unfamiliar `cloid`s.
 
 1. The user revokes the API wallet immediately in the Hyperliquid app (the API page, `/API`) - the desk cannot do this for them and must not delay them.
-2. Confirm the revocation by reads on the same network, never by a test send: `userRole` for the API wallet address no longer returns `agent`, and `extraAgents` no longer lists it. If it still shows `agent`, the key is live: have the user remove it again. Check `extraAgents` for wallets the user does not recognise and `openOrders` for orders still resting.
+2. Confirm the revocation by reads on the same network, never by a test send: `userRole` for the API wallet address no longer returns `agent`, and `extraAgents` no longer lists it. If it still shows `agent`, treat the key as live and have the user remove it again. What `userRole` returns after a revocation is not documented, so also have the user confirm on the API page that the wallet is gone. Check `extraAgents` for wallets the user does not recognise and `openOrders` for orders still resting.
 3. Read the full `historicalOrders` and `userFills` since the last known-good time; Risk Manager assesses exposure; emergency reduce or protection tickets as needed after the user creates a fresh API wallet and re-provisions it through the secure secret store.
 4. Rotate: new key through the secure secret card only; nothing pasted in chat; journal the rotation time.
 5. Incident review with a timeline.

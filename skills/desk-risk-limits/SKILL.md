@@ -63,7 +63,7 @@ Inputs you need before you start: entry price, stop price, side, market, the cur
 
 - Account: `clearinghouseState` for equity (`marginSummary.accountValue`), free margin (`accountValue - totalMarginUsed`), positions (`assetPositions[].position`: `coin`, `szi`, `entryPx`, `leverage`, `liquidationPx`, `marginUsed`, `unrealizedPnl`) and open orders via `openOrders` / `frontendOpenOrders`; and `activeAssetData` for the market, whose `availableToTrade` (buy, sell) and `maxTradeSzs` are the exchange's own figures for what can be opened at the account's current leverage setting. Skill: `hyperliquid-account`.
 - Market: `meta` for the asset's `szDecimals`, `maxLeverage` and its margin table; `metaAndAssetCtxs` for mark and mid; `l2Book` depth from the Market Analyst's evidence. Skill: `hyperliquid-market-data`.
-- Day PnL: since 00:00 UTC, as a percentage of equity at the start of that day, from the day PnL command in `hyperliquid-account`. Not the change in account value, which transfers distort. No result, or an unclear account mode, is `missing input`.
+- Day PnL: since 00:00 UTC, as a percentage of equity at the start of that day, from the day PnL command in `hyperliquid-account`. Not the change in account value, which transfers distort. No figure, or an unclear account mode, is `missing input` for new risk; it never blocks a reduce-only stop or exit.
 
 Read `userAbstraction` before choosing the equity and margin basis. Use the account-mode rules in `hyperliquid-account`; adding spot USDC to a perp summary can count the same collateral twice. An unsupported or unclear basis is `missing input`, not permission to use whichever balance is larger.
 

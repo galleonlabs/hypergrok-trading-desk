@@ -25,7 +25,7 @@ from hyperliquid.info import Info
 from hyperliquid.utils import constants
 from hyperliquid.utils.types import Cloid
 NETWORK = os.environ.get("HYPERLIQUID_NETWORK", "testnet")
-info = Info(constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL, skip_ws=True)
+info = Info(constants.MAINNET_API_URL if NETWORK == "mainnet" else constants.TESTNET_API_URL, skip_ws=True, timeout=15)
 ADDR = os.environ["HYPERLIQUID_ACCOUNT_ADDRESS"]
 ```
 
@@ -115,15 +115,15 @@ Day PnL for a daily loss stop comes from the same history. `day` and `perpDay` a
 
 ```bash
 W=perpDay   # standard mode; use W=day under unifiedAccount or portfolioMargin
-hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq --arg w "$W" '((now/86400|floor)*86400000) as $midnight | .[] | select(.[0]==$w) | .[1] as $h
-  | ($h.accountValueHistory | map(select(.[0]<=$midnight)) | last) as $start
-  | ($h.pnlHistory | map(select(.[0]<=$midnight)) | last) as $before | ($h.pnlHistory | map(select(.[0]>$midnight)) | first) as $after
-  | if $start == null or $before == null then "missing input: no point before 00:00 UTC" else
-      ([$before, $after] | map(select(.) | ($h.pnlHistory[-1][1]|tonumber) - (.[1]|tonumber)) | min) as $pnl
-      | {start: ($start[0]/1000|todate), start_equity: $start[1], day_pnl: $pnl, day_pnl_pct: ($pnl / ($start[1]|tonumber) * 100)} end'
+hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq --arg w "$W" '((now/86400|floor)*86400000) as $midnight | .[] | select(.[0]==$w) | .[1]
+  | (.pnlHistory | map({t: .[0], v: (.[1]|tonumber)})) as $pnl | (.accountValueHistory | map({t: .[0], v: (.[1]|tonumber)}) | map(select(.v > 0))) as $value
+  | (($value | map(select(.t <= $midnight)) | last) // ($value | first)) as $start
+  | {equity: $start.v, equity_at: (if $start then ($start.t/1000|todate) else null end),
+     day_pnl: [($pnl | map(select(.t <= $midnight)) | last), ($pnl | map(select(.t > $midnight)) | first) | select(.)
+               | {since: (.t/1000|todate), pnl: ($pnl[-1].v - .v), pct: (if $start then ($pnl[-1].v - .v) / $start.v * 100 else null end)}]}'
 ```
 
-Points are about two hours apart, so it measures from the last one before midnight and the first one after, and reports the worse. Do not use the change in account value instead: deposits, withdrawals and collateral moves distort it. `perpDay` covers every perp dex and leaves out spot.
+Samples can be more than two hours apart, so it prints two figures: since the last sample before midnight and since the first one after. Neither is exact. The first can carry some of yesterday's result, and both can miss a move between the two samples. Take the worse one for new risk. When they fall on different sides of the stop, or the account traded or its markets moved sharply between the samples, settle it from `userFillsByTime` and `userFunding` since 00:00 UTC and the change in value of what was held at midnight, before journaling a suspension. `equity` is the first funded value when the account was empty at midnight; after a large deposit today, judge the loss against the equity that carried it. Do not use the change in account value: deposits, withdrawals and collateral moves distort it. `perpDay` includes HIP-3 dexs and leaves out spot.
 
 Per-market account data (leverage setting, available to trade, max trade sizes) without opening a position: `hl "{\"type\":\"activeAssetData\",\"user\":\"$ADDR\",\"coin\":\"ETH\"}"`.
 

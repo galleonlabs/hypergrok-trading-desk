@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Run the published order code against stand-ins: no SDK, wallet, signature or venue."""
 import ast
+import json
+import shutil
+import subprocess
 from contextlib import redirect_stdout
 from io import StringIO
 from types import SimpleNamespace
@@ -40,19 +43,47 @@ NOW = 1_800_000_000_000
 class OfflineExchange:
     """Stands in for the SDK client: any method call becomes one `post`, as the SDK does after signing."""
 
-    def __init__(self, wallet, base_url, account_address, timeout):
+    vault_address = None
+    wallet = 'offline-wallet'
+
+    def __init__(self, wallet, base_url, account_address, timeout=None):
         self.base_url, self.timeout, self.expires_after, self.sent = base_url, timeout, None, []
 
     def set_expires_after(self, value):
         self.expires_after = value
 
     def post(self, path, payload):
-        self.sent.append(payload)
+        self.sent.append({**payload, 'printed': sys.stdout.getvalue()})
         return {'status': 'ok', 'response': {'type': 'default'}}
+
+    def _post_action(self, action, signature, nonce):
+        return self.post('offline', {'nonce': nonce, 'expiresAfter': self.expires_after, 'name': action['type']})
 
     def __getattr__(self, name):
         return lambda *args, **options: self.post('offline', {
             'nonce': NOW, 'expiresAfter': self.expires_after, 'name': name, 'args': args, 'options': options})
+
+
+def offline_info(size='0.5', timeout=None, **_):
+    return SimpleNamespace(
+        timeout=timeout, name_to_asset=lambda _: 1,
+        meta=lambda: {'universe': [{'name': 'ETH', 'szDecimals': 4}]}, all_mids=lambda: {'ETH': '3000.05'},
+        spot_meta=lambda: {'universe': [{'name': 'PURR/USDC', 'tokens': [1, 0]}], 'tokens': [{'index': 1, 'szDecimals': 0}]},
+        user_state=lambda _: {'assetPositions': [{'position': {'coin': 'ETH', 'szi': size}}]},
+        post=lambda *_: {'leverage': {'type': 'cross', 'value': 3}})
+
+
+OFFLINE_MODULES = {
+    'eth_account': SimpleNamespace(Account=SimpleNamespace(from_key=lambda _: 'offline-wallet')),
+    'hyperliquid': SimpleNamespace(), 'hyperliquid.exchange': SimpleNamespace(Exchange=OfflineExchange),
+    'hyperliquid.info': SimpleNamespace(Info=lambda *_, **options: offline_info(**options)),
+    'hyperliquid.utils': SimpleNamespace(constants=SimpleNamespace(MAINNET_API_URL='mainnet', TESTNET_API_URL='testnet')),
+    'hyperliquid.utils.signing': SimpleNamespace(
+        get_timestamp_ms=lambda: NOW, sign_l1_action=lambda *_: 'offline-signature',
+        float_to_wire=lambda value: f"{Decimal(f'{value:.8f}').normalize():f}"),
+    'hyperliquid.utils.types': SimpleNamespace(
+        Cloid=SimpleNamespace(from_str=lambda raw: SimpleNamespace(to_raw=lambda: raw))),
+}
 
 
 def python_blocks(name):
@@ -63,7 +94,7 @@ def run_published(block, scope):
     """Run one published snippet; return what it sent, what it printed and whether it refused."""
     sent = scope['exchange'].sent if 'exchange' in scope else []
     before, refused, output = len(sent), False, StringIO()
-    with redirect_stdout(output):
+    with patch.dict(sys.modules, OFFLINE_MODULES), redirect_stdout(output):
         try:
             exec(compile(block.replace('"0x..."', repr('0x' + '0' * 32)), '<published snippet>', 'exec'), scope)
         except SystemExit:
@@ -73,79 +104,137 @@ def run_published(block, scope):
 
 def published_header(ticket_expiry=NOW + 1_800_000, network=None, size='0.5'):
     """The whole published header, with stand-ins for the SDK, the key and the network."""
-    info = SimpleNamespace(
-        meta=lambda: {'universe': [{'name': 'ETH', 'szDecimals': 4}]}, all_mids=lambda: {'ETH': '3000.05'},
-        user_state=lambda _: {'assetPositions': [{'position': {'coin': 'ETH', 'szi': size}}]},
-        post=lambda *_: {'leverage': {'type': 'cross', 'value': 3}})
-    modules = {
-        'eth_account': SimpleNamespace(Account=SimpleNamespace(from_key=lambda _: 'offline-wallet')),
-        'hyperliquid': SimpleNamespace(), 'hyperliquid.exchange': SimpleNamespace(Exchange=OfflineExchange),
-        'hyperliquid.info': SimpleNamespace(Info=lambda *_, **__: info),
-        'hyperliquid.utils': SimpleNamespace(constants=SimpleNamespace(MAINNET_API_URL='mainnet', TESTNET_API_URL='testnet')),
-        'hyperliquid.utils.signing': SimpleNamespace(get_timestamp_ms=lambda: NOW),
-        'hyperliquid.utils.types': SimpleNamespace(
-            Cloid=SimpleNamespace(from_str=lambda raw: SimpleNamespace(to_raw=lambda: raw))),
-    }
     environ = {'HYPERLIQUID_PRIVATE_KEY': 'offline-fixture', 'HYPERLIQUID_ACCOUNT_ADDRESS': 'offline-account'}
     if network:
         environ['HYPERLIQUID_NETWORK'] = network
     scope = {'oid': 1}
-    with patch.dict(sys.modules, modules), patch.dict('os.environ', environ, clear=True):
+    with patch.dict('os.environ', environ, clear=True):
         run_published(header, scope)
     if ticket_expiry is not None:
         scope['TICKET_EXPIRY_MS'] = ticket_expiry
+    scope['info'].user_state = offline_info(size).user_state
     return scope
 
 
+def orders_in(payload):
+    if payload['name'] == 'bulk_orders':
+        return payload['args'][0]
+    return [payload['options']] if payload['name'] in ('order', 'modify_order') else []
+
+
 class PublishedSendsTest(unittest.TestCase):
-    SENDS = [(name, block) for name in ('orders', 'positions') for block in python_blocks(name)
-             if 'exchange.' in block and block != header]
+    SENDS = [(name, block) for name in ('orders', 'positions', 'advanced') for block in python_blocks(name)
+             if re.search(r'exchange\.\w+\(|= send_l1\(', block) and block != header and 'def send_l1' not in block]
+
+    def block(self, *marks):
+        found, = [block for _, block in self.SENDS if all(mark in block for mark in marks)]
+        return found
 
     def test_testnet_is_the_default_and_mainnet_is_asked_for_by_name(self):
         for network, expected in ((None, 'testnet'), ('testnet', 'testnet'), ('typo', 'testnet'), ('mainnet', 'mainnet')):
             with self.subTest(network=network):
-                self.assertEqual(published_header(network=network)['exchange'].base_url, expected)
+                scope = published_header(network=network)
+                self.assertEqual(scope['exchange'].base_url, expected)
+                self.assertEqual((scope['exchange'].timeout, scope['info'].timeout), (15, 15))
         self.assertIn('const isTestnet = (process.env.HYPERLIQUID_NETWORK ?? "testnet") !== "mainnet";', text)
 
-    def test_every_send_carries_a_deadline_inside_the_ticket(self):
-        self.assertEqual(len(self.SENDS), 9)
+    def test_every_send_is_recorded_first_and_carries_a_deadline_inside_the_ticket(self):
+        self.assertEqual(len(self.SENDS), 12)
+        send_l1, = [block for block in python_blocks('advanced') if 'def send_l1' in block]
         for expiry, deadline in ((NOW + 1_800_000, NOW + 60_000), (NOW + 20_000, NOW + 20_000), (NOW, None), (None, None)):
             for name, block in self.SENDS:
                 with self.subTest(skill=name, block=block.splitlines()[0], expiry=expiry):
                     scope = published_header(expiry)
-                    sent, printed, refused = run_published(block, scope)
+                    if name == 'advanced':
+                        run_published(send_l1, scope)
+                    sent, _, refused = run_published(block, scope)
                     self.assertEqual(refused, deadline is None)
                     self.assertEqual(bool(sent), deadline is not None)
                     for payload in sent:
                         self.assertEqual(payload['expiresAfter'], deadline)
-                        self.assertIn(f"nonce {payload['nonce']} expiresAfter {deadline}", printed)
-                        orders = payload['args'][0] if payload['name'] == 'bulk_orders' else [payload['options']]
-                        for order in orders:
-                            if payload['name'] in ('order', 'bulk_orders', 'modify_order'):
-                                self.assertIn(order['cloid'].to_raw(), printed, 'every cloid is printed before the send')
-        self.assertIn('const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);', text)
-        self.assertIn('new ExchangeClient({ transport, wallet, defaultExpiresAfter, nonceManager })', text)
+                        self.assertIn(f"nonce {payload['nonce']} expiresAfter {deadline}", payload['printed'])
+                        cloids = [order['cloid'].to_raw() for order in orders_in(payload)]
+                        self.assertEqual(len(set(cloids)), len(cloids), 'one cloid per order')
+                        for cloid in cloids:
+                            self.assertIn(cloid, payload['printed'], 'every cloid is printed before the send')
+        for line in ('const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);', 'if (deadline <= Date.now()) throw',
+                     'new ExchangeClient({ transport, wallet, defaultExpiresAfter, nonceManager })'):
+            self.assertIn(line, text)
+
+    def test_the_market_style_order_is_immediate_and_bounded(self):
+        (payload,), _, _ = run_published(self.block('slippage', '"Ioc"', 'reduce_only=False'), published_header())
+        _, is_buy, _, price, kind = payload['args']
+        self.assertTrue(is_buy)
+        self.assertEqual(kind, {'limit': {'tif': 'Ioc'}})
+        self.assertTrue(Decimal('3000.05') < Decimal(str(price)) <= Decimal('3000.05') * Decimal('1.002'))
 
     def test_protective_orders_only_reduce_and_can_fill_past_their_trigger(self):
-        stop, = [block for _, block in self.SENDS if 'pos = ' in block and '"tpsl": "sl"' in block]
+        stop = self.block('pos = ', '"tpsl": "sl"')
         for size, buys in (('0.5', False), ('-0.5', True)):
             with self.subTest(size=size):
                 (payload,), _, _ = run_published(stop, published_header(size=size))
                 _, is_buy, amount, worst, kind = payload['args']
                 self.assertEqual((is_buy, amount), (buys, 0.5))
                 self.assertTrue(payload['options']['reduce_only'])
+                self.assertEqual(kind['trigger']['tpsl'], 'sl')
                 trigger = kind['trigger']['triggerPx']
                 self.assertTrue(worst > trigger if buys else worst < trigger)
-        bracket, = [block for _, block in self.SENDS if 'normalTpsl' in block]
-        (payload,), _, _ = run_published(bracket, published_header())
+        (payload,), _, _ = run_published(self.block('normalTpsl'), published_header())
         entry, *children = payload['args'][0]
         self.assertEqual(payload['options'], {'grouping': 'normalTpsl'})
-        self.assertFalse(entry['reduce_only'])
-        self.assertEqual(len(children), 2)
+        self.assertEqual((entry['is_buy'], entry['reduce_only']), (True, False))
+        triggers = {}
         for child in children:
-            self.assertTrue(child['reduce_only'])
-            self.assertNotEqual(child['is_buy'], entry['is_buy'])
-            self.assertLess(child['limit_px'], child['order_type']['trigger']['triggerPx'])
+            self.assertEqual((child['is_buy'], child['reduce_only'], child['sz']), (False, True, entry['sz']))
+            trigger = child['order_type']['trigger']
+            triggers[trigger['tpsl']] = trigger['triggerPx']
+            self.assertLess(child['limit_px'], trigger['triggerPx'])
+        self.assertTrue(triggers['sl'] < entry['limit_px'] < triggers['tp'])
+
+    def test_only_an_answer_from_the_exchange_reads_as_a_rejection(self):
+        reader, = [block for block in python_blocks('orders') if 'ACTION REJECTED' in block]
+
+        def ok(*statuses):
+            return {'status': 'ok', 'response': {'type': 'order', 'data': {'statuses': list(statuses)}}}
+        for reply, expected in (
+            (ok({'resting': {'oid': 7}}, 'waitingForFill'), 'resting oid 7\nwaitingForFill\n'),
+            (ok({'filled': {'totalSz': '1', 'avgPx': '2', 'oid': 3}}, {'error': 'x'}), 'filled 1 @ 2 oid 3\nREJECTED: x\n'),
+            ({'status': 'err', 'response': 'no'}, 'ACTION REJECTED'),
+            (ok({'new': 1}), 'UNKNOWN STATUS, do not resend'),
+            ({'status': 'ok', 'response': {}}, 'UNKNOWN STATUS, do not resend'),
+            ({'error': 'Could not parse JSON: <html>'}, 'UNKNOWN RESULT, do not resend'),
+            (None, 'UNKNOWN RESULT, do not resend'), ([], 'UNKNOWN RESULT, do not resend'),
+        ):
+            with self.subTest(reply=reply):
+                self.assertTrue(run_published(reader, {'res': reply})[1].startswith(expected))
+
+
+@unittest.skipUnless(shutil.which('jq'), 'jq is not installed')
+class PublishedDayPnlTest(unittest.TestCase):
+    MIDNIGHT = NOW // 86_400_000 * 86_400_000
+
+    def day_pnl(self, pnl, value):
+        """Run the published filter on a made-up history: minutes from 00:00 UTC and the value then."""
+        account = (ROOT / 'skills/hyperliquid-account/SKILL.md').read_text()
+        program = re.search(r"--arg w \"\$W\" '(\(\(now/86400.*?)'\n```", account, re.S).group(1)
+        program = program.replace('now', str(NOW // 1000), 1)
+        history = [['perpDay', {name: [[self.MIDNIGHT + minutes * 60_000, str(amount)] for minutes, amount in points]
+                                for name, points in (('pnlHistory', pnl), ('accountValueHistory', value))}]]
+        run = subprocess.run(['jq', '-c', '--arg', 'w', 'perpDay', program], input=json.dumps(history),
+                             capture_output=True, text=True, check=True)
+        result = json.loads(run.stdout)
+        return result['equity'], [(row['pnl'], row['pct'] and round(row['pct'], 6)) for row in result['day_pnl']]
+
+    def test_figures_run_from_both_sides_of_midnight(self):
+        self.assertEqual(self.day_pnl([(-700, 5), (-106, 50), (34, -100), (300, -250)], [(-106, 10_000), (300, 9_700)]),
+                         (10_000, [(-300, -3), (-150, -1.5)]))
+
+    def test_an_account_funded_today_uses_its_first_funded_value(self):
+        self.assertEqual(self.day_pnl([(-106, 0), (34, 0), (300, -20)], [(-106, 0), (34, 0), (90, 1_000), (300, 980)]),
+                         (1_000, [(-20, -2), (-20, -2)]))
+
+    def test_an_empty_account_has_no_percentage(self):
+        self.assertEqual(self.day_pnl([(-106, 0), (34, 0)], [(-106, 0), (34, 0)]), (None, [(0, None), (0, None)]))
 
 
 class OrderRoundingTest(unittest.TestCase):
@@ -215,7 +304,7 @@ class OrderRoundingTest(unittest.TestCase):
         # Inspect the published grouped-order arguments without running a wallet or SDK.
         ts = text.split('## TypeScript (`@nktkas/hyperliquid`)', 1)[1].split('## Raw wire format', 1)[0]
         children = re.findall(
-            r'b: false, p: boundedPrice\("([0-9.]+)", "([0-9.]+)", false, szDec\).*?'
+            r'b: false, p: boundedPrice\("([0-9.]+)", "([0-9.]+)", false, szDec\), s: "0.51", r: true, .*?'
             r'triggerPx: "([0-9.]+)", tpsl: "(tp|sl)"', ts,
         )
         self.assertEqual(len(children), 2)

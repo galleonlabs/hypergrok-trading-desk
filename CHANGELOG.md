@@ -2,16 +2,16 @@
 
 ## 1.11.2 - 2026-12-25
 
-+ Every order, cancel, leverage and close example now sends with a deadline: a minute, never past the ticket's expiry. The shared header refuses a send without one and prints the signed nonce first, as the execution protocol already required. Python requests time out after 15 seconds instead of waiting forever.
++ Every order, cancel, leverage and close example now sends with a deadline: a minute, never past the ticket's expiry. The shared header refuses a send without one and prints the signed nonce first, as the execution protocol already required. Every Python client in the skills now has a 15-second timeout instead of waiting forever.
 + The Claude Code exchange write gate reads its input as UTF-8 on every system, and asks when it cannot read it. With some Windows text encodings, a character such as a closing curly quote in an order command stopped it asking.
-+ Day PnL for the daily loss stop is measured from 00:00 UTC with a command in `hyperliquid-account`. The old instruction pointed at a start-of-day figure nothing recorded, and at a rolling window that ends now.
-+ A reply that cannot be read is an unknown result, not a rejection, so nothing is resent on it.
-+ Confirm a revoked API wallet by reads, never by a test send. The readiness check needs a named API wallet, as the pre-send checklists do, because an unnamed one has no visible expiry.
++ Day PnL for the daily loss stop is measured from the samples either side of 00:00 UTC, with a command in `hyperliquid-account` and a rule for when the two disagree. The old instruction pointed at a start-of-day figure nothing recorded, and at a rolling window that ends now. A missing figure blocks new risk, never a reduce-only stop or exit.
++ A reply that cannot be read is an unknown result, not a rejection, so nothing is resent on it. The TypeScript client's `ApiRequestError` can hide a live leg, so read every status in it.
++ Confirm a revoked API wallet by reads, never by a test send. The readiness check needs a named API wallet, as the pre-send checklists do, because an unnamed one has no visible expiry; if yours is unnamed, replace it while you have no position.
 + Do not modify an entry that has an attached stop. Confirm a leverage change from `activeAssetData`, which also answers on a flat market. Journal files use the UTC date, which is the one the mandate validator reads.
 + A standing mandate's leverage limit also replaces the 20x in the sizing formula, as the mandate guide says. The tier maximum still applies.
-+ Name what HIP-3 markets need in the SDK clients and reads, stop showing opposite actions in one runnable block, give every example its own recorded client order id, and correct `claimRewards`, `userAuthState` and the cancel `f` flag.
-+ The order checks run every published Python send against stand-ins: network choice, deadline, client order ids, reduce-only and bound direction.
-+ Skills: `hyperliquid-orders` 1.2.3, `hyperliquid-positions` 1.2.4, `hyperliquid-advanced` 1.2.2, `hyperliquid-account` 1.0.5, `hyperliquid-setup` 1.0.7, `hyperliquid-api-reference` 1.1.2, `hyperliquid-websocket` 1.1.2, `desk-execution-protocol` 1.3.2, `desk-risk-limits` 1.2.3, `desk-incident-response` 1.2.4, `desk-monitoring` 1.2.2, `desk-post-trade-review` 1.1.3, `desk-operating-model` 1.3.2, `hypergrok-bootstrap` 1.0.22.
++ Name what HIP-3 markets need in the SDK clients and reads, mark examples that hold several sends as one ticket each, give every example its own recorded client order id, and correct `claimRewards`, `userAuthState` and the cancel `f` flag.
++ The order checks run every published Python send against stand-ins: network choice, deadline, client order ids, reduce-only and bound direction. They also run the reply reader and the day PnL command.
++ Skills: `hyperliquid-orders` 1.2.3, `hyperliquid-positions` 1.2.4, `hyperliquid-advanced` 1.2.2, `hyperliquid-account` 1.0.5, `hyperliquid-setup` 1.0.7, `hyperliquid-api-reference` 1.1.2, `hyperliquid-websocket` 1.1.2, `hyperliquid-market-data` 1.4.2, `desk-execution-protocol` 1.3.2, `desk-risk-limits` 1.2.3, `desk-incident-response` 1.2.4, `desk-monitoring` 1.2.2, `desk-post-trade-review` 1.1.3, `desk-operating-model` 1.3.2, `hypergrok-bootstrap` 1.0.22.
 
 ## 1.11.1 - 2026-12-20
 

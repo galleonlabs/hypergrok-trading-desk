@@ -72,7 +72,7 @@ def on_msg(msg):
         for f in msg["data"]["fills"]:
             print(f"FILL {f['coin']} {f['side']} {f['sz']} @ {f['px']} fee {f['fee']} oid {f['oid']} cloid {f.get('cloid')}", flush=True)
 
-info = Info(BASE)                                   # skip_ws=False starts the socket thread
+info = Info(BASE, timeout=15)                       # skip_ws=False starts the socket thread
 info.subscribe({"type": "activeAssetCtx", "coin": "ETH"}, on_msg)
 info.subscribe({"type": "bbo", "coin": "ETH"}, on_msg)
 if ADDR:

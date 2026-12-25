@@ -201,14 +201,14 @@ Without the raw `always_place` flag (which the SDK's `modify_order` never sets a
 ### Read the response
 
 ```python
-if res.get("status") == "ok":
-    for st in res["response"]["data"]["statuses"]:
-        if "resting" in st:      print("resting oid", st["resting"]["oid"])
-        elif "filled" in st:     print("filled", st["filled"]["totalSz"], "@", st["filled"]["avgPx"], "oid", st["filled"]["oid"])
-        elif st in ("waitingForTrigger", "waitingForFill", "success"): print(st)
-        elif "error" in st:      print("REJECTED:", st["error"])
-else:
-    print("ACTION REJECTED:" if res.get("status") == "err" else "UNKNOWN RESULT, do not resend:", res)
+answered = isinstance(res, dict) and res.get("status") == "ok"
+for st in res["response"].get("data", {}).get("statuses", [res]) if answered else []:
+    if "resting" in st:      print("resting oid", st["resting"]["oid"])
+    elif "filled" in st:     print("filled", st["filled"]["totalSz"], "@", st["filled"]["avgPx"], "oid", st["filled"]["oid"])
+    elif st in ("waitingForTrigger", "waitingForFill", "success"): print(st)
+    elif "error" in st:      print("REJECTED:", st["error"])
+    else:                    print("UNKNOWN STATUS, do not resend:", st)
+if not answered: print("ACTION REJECTED:" if isinstance(res, dict) and res.get("status") == "err" else "UNKNOWN RESULT, do not resend:", res)
 ```
 
 Then reconcile: `info.query_order_by_cloid(ACCOUNT, cloid)`, `info.open_orders(ACCOUNT)`, `info.user_fills(ACCOUNT)`, `info.user_state(ACCOUNT)` (`hyperliquid-account`).

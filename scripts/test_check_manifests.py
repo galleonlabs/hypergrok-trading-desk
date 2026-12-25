@@ -5,22 +5,23 @@ Each fixture copies the repository into a temporary directory, breaks the
 distribution contract in exactly one way, and asserts the validator fails with
 an error naming that file. A guard nobody has watched fail is not a guard.
 """
+import io
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
+from contextlib import redirect_stdout
+
+import check_manifests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VALIDATOR = os.path.join(ROOT, "scripts", "check_manifests.py")
 
 
 def run(root):
-    proc = subprocess.run(
-        [sys.executable, VALIDATOR, root], capture_output=True, text=True, check=False
-    )
-    return proc.returncode, proc.stdout + proc.stderr
+    with redirect_stdout(io.StringIO()) as output:
+        code = check_manifests.main(root)
+    return code, output.getvalue()
 
 
 def edit(root, rel, mutate):

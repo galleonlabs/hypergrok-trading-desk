@@ -117,14 +117,22 @@ if errors:
 print(f"ok: {len(skills)} skills, {len(agents)} agents, {len(md_files)} markdown files checked")
 PY
 
+# These four copy the repository or start a process per case, so they take most of
+# the time. They only read this checkout, so they run behind the quick checks.
+slow=(test_check_manifests test_check_grok_template test_release_bump cli_journeys)
+logs="$(mktemp -d)"
+trap 'wait; rm -rf "$logs"' EXIT
+pids=()
+for name in "${slow[@]}"; do
+  python3 "scripts/$name.py" >"$logs/$name" 2>&1 &
+  pids+=("$!")
+done
+
 # The plugin distribution contract: manifests, shared identity, component paths.
 python3 scripts/check_manifests.py .
-python3 scripts/test_check_manifests.py
 python3 scripts/check_npm_package.py .
 python3 scripts/test_check_npm_package.py
 python3 scripts/check_grok_template.py .
-python3 scripts/test_check_grok_template.py
-python3 scripts/test_release_bump.py
 python3 scripts/test_check_public_template.py
 python3 scripts/test_opening_bell.py
 python3 scripts/test_stop_cost.py
@@ -137,5 +145,13 @@ python3 scripts/test_standing_mandate.py
 # Verify the published arithmetic without loading a wallet or SDK.
 python3 scripts/test_order_rounding.py
 
-# Exercise the read-only client contracts through their command-line entry points.
-python3 scripts/cli_journeys.py
+# Report the slow checks, including the read-only commands run through their entry points.
+failed=""
+for i in "${!slow[@]}"; do
+  wait "${pids[$i]}" || failed+=" scripts/${slow[$i]}.py"
+  cat "$logs/${slow[$i]}"
+done
+if [[ -n "$failed" ]]; then
+  echo "FAILED:$failed"
+  exit 1
+fi

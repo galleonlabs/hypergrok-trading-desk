@@ -176,7 +176,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
         for tool, asks in (("Bash", True), ("Edit", True), ("Read", False)):
             event = json.dumps({"tool_name": tool, "tool_input": {"command": "ls", "file_path": "x"}})
             with self.subTest(tool=tool), patch.object(gate, "decide", side_effect=RuntimeError("boom")), \
-                    patch.object(sys, "stdin", io.StringIO(event)), redirect_stdout(io.StringIO()) as output:
+                    patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(event.encode()))), redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(gate.main(), 0)
             if asks:
                 decision = json.loads(output.getvalue())["hookSpecificOutput"]
@@ -326,8 +326,18 @@ class ExchangeWriteGateTest(unittest.TestCase):
         self.assertEqual(json.loads(ask.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
         quiet = subprocess.run([sys.executable, GATE], input=json.dumps(bash("ls")), capture_output=True, text=True, check=True)
         self.assertEqual(quiet.stdout, "")
-        garbage = subprocess.run([sys.executable, GATE], input="not json", capture_output=True, text=True, check=True)
-        self.assertEqual(garbage.stdout, "")
+        for unreadable in ("not json", "[]", ""):
+            with self.subTest(unreadable=unreadable):
+                asks = subprocess.run([sys.executable, GATE], input=unreadable, capture_output=True, text=True, check=True)
+                self.assertEqual(json.loads(asks.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
+
+    def test_the_system_encoding_cannot_hide_a_write(self):
+        # The closing quote's last byte is undefined in cp1252, the usual Windows encoding.
+        event = json.dumps(bash("python3 -c 'exchange.order(c, True, 1, 2, t)' # \u201cgo\u201d"), ensure_ascii=False)
+        run = subprocess.run([sys.executable, GATE], input=event.encode("utf-8"), capture_output=True, check=True,
+                             env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"})
+        reason = json.loads(run.stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("order()", reason)
 
     def test_plugin_registers_the_hook(self):
         with open(os.path.join(ROOT, ".claude-plugin", "plugin.json"), encoding="utf-8") as handle:

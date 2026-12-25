@@ -490,19 +490,22 @@ def decide(event):
 
 
 def main():
+    unchecked = ask(
+        "HyperGrok: the exchange write gate could not check this call. Approve only if it is not an "
+        "exchange write or a change to desk.md, or it is the single send for a ticket you approved by id."
+    )
     try:
-        event = json.load(sys.stdin)
-    except (ValueError, UnicodeError):
-        return 0
-    if not isinstance(event, dict):
+        # Bytes, because the host sends UTF-8 and text mode would use the system's encoding, which on
+        # Windows cannot read every character. Exit 0 with no output means no objection, so ask instead.
+        event = json.loads(sys.stdin.buffer.read())
+        tool = event.get("tool_name")
+    except (ValueError, AttributeError):
+        print(json.dumps(unchecked))
         return 0
     try:
         decision = decide(event)
-    except Exception:  # A crash exits non-zero, which Claude Code treats as no opinion: ask instead.
-        decision = ask(
-            "HyperGrok: the exchange write gate could not check this call. Approve only if it is not an "
-            "exchange write or a change to desk.md, or it is the single send for a ticket you approved by id."
-        ) if event.get("tool_name") in (*SHELL_TOOLS, *EDIT_TOOLS) else None
+    except Exception:  # A crash would block the call, or let it through before Claude Code 2.1.295.
+        decision = unchecked if tool in (*SHELL_TOOLS, *EDIT_TOOLS) else None
     if decision:
         print(json.dumps(decision))
     return 0

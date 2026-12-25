@@ -32,9 +32,11 @@ LOSS_RE = re.compile(rf"^([-−–—]?)\s*{NUMBER}\s*({UNIT})?{EQUITY}$", re.IG
 LEVERAGE_RE = re.compile(r"^(x)?\s*(\d+)(?:\.0+)?\s*(x)?$", re.IGNORECASE)
 COUNT_RE = re.compile(r"^(\d+)$")
 VAGUE_MARKETS = {"all", "any", "every", "everything", "market", "markets", "perp", "perps", "coin", "coins", "and", "or", "etc", "majors", "none"}
-# Words that restrict a list. `NOT` in capitals is left alone, because a ticker can be spelled that way.
-RESTRICTING_WORDS = {"not", "no", "only", "except", "excluding", "but", "without", "long", "longs", "short", "shorts"}
-KEY_RE = re.compile(r"0x[0-9a-fA-F]{64}")
+# Words that restrict a list instead of naming a market.
+RESTRICTING_WORDS = {"not", "no", "never", "only", "except", "exclude", "excluding", "but", "without", "minus", "less",
+                     "long", "longs", "short", "shorts"}
+KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")  # an address has 40; keys are often pasted without the 0x
+SEPARATOR_RE = re.compile(r"(?:[-*_]\s*){3,}")
 SUSPENSION_RE = re.compile(r"\bmandate\s+suspended\b.*\breason\s*[:=]?\s*daily[\s_-]*loss[\s_-]*stop\b", re.IGNORECASE)
 COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 QUOTE_RE = re.compile(r"^(?:\s*>)+\s?")
@@ -131,7 +133,7 @@ def _heading_level(line: str) -> int:
 
 
 def _looks_like_a_field(cleaned: str) -> bool:
-    """An unreadable line that may be a limit: a required field left out is reported as missing, an optional one is not."""
+    """A line that is probably a limit of its own and not the rest of the value above it."""
     return re.search(r":(\s|$)", cleaned) is not None or cleaned.lower().startswith(OPTIONAL_NAMES)
 
 
@@ -142,7 +144,9 @@ def parse(text: str) -> dict:
     that mentions both "standing mandate" and "revoked", in any markdown form and
     even inside an HTML comment, revokes. Otherwise HTML comments are ignored.
     Two blocks, an unknown field, or a block beside an explicit
-    `standing mandate: none` are ambiguous and fail closed.
+    `standing mandate: none` are ambiguous and fail closed. The block runs to the
+    next heading of the same or a higher level and holds fields only: any other
+    line may be a limit, or a word such as "draft", so it fails closed too.
     """
     text = text.replace("﻿", "")
     for line in text.splitlines():
@@ -170,31 +174,27 @@ def parse(text: str) -> dict:
         return {"state": "invalid", "reason": "a mandate block and `standing mandate: none` are both present; remove one"}
 
     raw, duplicates, unknown, unread, notes = {}, [], [], [], []
-    last = None
+    last, rest = None, lines[starts[0] + 1:]
     block_level = _heading_level(lines[starts[0]])
-    for line in lines[starts[0] + 1:]:
-        level, heading = _heading_level(line), _heading_text(line)
-        name = _clean(line).rstrip(":").lower()
-        if level or (heading is not None and not FIELD_RE.match(_clean(line)[:-1] + ": x") and name not in FIELD_NAMES and name not in SYNONYMS):
-            if not block_level or 0 < level <= block_level:
-                break
-            last = None  # a deeper or bold heading is still inside the block, and so are the limits under it
-            if _looks_like_a_field(heading):
-                unread.append(redact(heading)[:60])
-            continue
-        cleaned = _clean(line)
-        if not cleaned:
-            last = None  # a blank line ends a wrapped acknowledgement
+    for index, line in enumerate(rest):
+        level, cleaned = _heading_level(line), _clean(line)
+        if 0 < level <= (block_level or 2):
+            if level == 1 != block_level or _heading_text(line).lower().startswith("optional"):
+                # `# optional` is how the template writes a comment, but alone on a line it is a heading.
+                unread.extend(_optional_fields_before_next_heading(rest[index + 1:], raw))
+            break
+        if not cleaned or SEPARATOR_RE.fullmatch(cleaned):
+            last = None  # a blank line ends a wrapped value
             continue
         match = FIELD_RE.match(cleaned)
         if not match:
-            if last is not None:
-                # A wrapped value continues until the next field, a blank line or a heading.
+            bulleted = BULLET_RE.match(QUOTE_RE.sub("", line)) is not None
+            if last == "markets" and bulleted:
+                raw[last] = ", ".join(part for part in (raw[last].rstrip(", "), _strip_comment(cleaned)) if part)
+            elif last is not None and not (level or bulleted or _looks_like_a_field(cleaned)):
                 raw[last] = _normalise(raw[last] + " " + (cleaned if last == "acknowledgement" else _strip_comment(cleaned)))
-            elif _looks_like_a_field(cleaned):
-                unread.append(redact(cleaned)[:60])
             else:
-                notes.append(f"ignored line: {redact(cleaned)[:60]}")
+                unread.append(cleaned)
             continue
         key = _normalise(match.group(1).lower())
         if key in SYNONYMS:
@@ -212,10 +212,22 @@ def parse(text: str) -> dict:
     if unknown:
         return {"state": "invalid", "reason": f"unknown field in the mandate block: {', '.join(unknown)}; check the spelling against docs/STANDING_MANDATE.md"}
     if unread:
-        return {"state": "invalid", "reason": f"cannot read this line in the mandate block: {unread[0]}; write it as `field: value`, or move it out of the block"}
+        return {"state": "invalid", "reason": f"cannot read this line in the mandate block: {redact(unread[0])[:60]}; write it as `field: value`, or move it out of the block"}
     if duplicates:
         return {"state": "invalid", "reason": f"field written more than once: {', '.join(sorted(set(duplicates)))}"}
     return {"state": "block", "raw": raw, "notes": notes}
+
+
+def _optional_fields_before_next_heading(lines: list[str], raw: dict) -> list[str]:
+    found = []
+    for line in lines:
+        if _heading_level(line):
+            break
+        match = FIELD_RE.match(_clean(line))
+        key = _normalise(match.group(1).lower()) if match else ""
+        if key in OPTIONAL_NAMES and SYNONYMS.get(key, key) not in raw:
+            found.append(_clean(line))
+    return found
 
 
 def fingerprint(raw: dict) -> str:
@@ -319,7 +331,8 @@ def check_fields(raw: dict, today: dt.date, notes: list | None = None) -> list[d
                     if re.search(r"-perp$", market, re.IGNORECASE):
                         market = market[:-5]
                         notes.append(f"markets: read '{part}' as '{market}'")
-                    if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS or (market != market.upper() and market.lower() in RESTRICTING_WORDS):
+                    if not MARKET_RE.match(market) or market.lower() in VAGUE_MARKETS or KEY_RE.search(market) or (
+                            market.lower() in RESTRICTING_WORDS and not (market == "NOT" and ("," in value or len(parts) == 1))):
                         raise ValueError(f"not a market name: {part} (write `all` on its own, or list markets)")
                     if market.upper() in seen:
                         notes.append(f"markets: '{part}' is listed twice; counted once")

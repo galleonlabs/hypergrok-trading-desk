@@ -448,7 +448,7 @@ def join_quotes(command):
         joined = WORD_PART_RE.sub(lambda part: part.group(1) or part.group(2) or part.group(3) or "", word)
         if WORD_PART_RE.fullmatch(word):  # one quoted string, perhaps a command of its own: bash -c "..."
             inner = re.sub(r"""\\(["'$\\])""", r"\1", joined)
-            joined = join_quotes(inner) if re.search(r"\s", inner) else joined
+            joined = join_quotes(inner) if re.search(r"""[\s"']""", inner) else joined
         return f'{prefix}"{joined}"'
 
     return WORD_RE.sub(join, command)

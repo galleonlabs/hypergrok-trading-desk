@@ -229,7 +229,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
                             'DESK_FIXTURE="$HYPERGROK_DESK_ROOT"/tickets && python3 "$DESK_FIXTURE"/send.py',
                             """bash -lc 'cd "$HYPERGROK_DESK_ROOT"/tickets && python3 send.py'""",
                             'bash -c "python3 \\"$HYPERGROK_DESK_ROOT\\"/tickets/send.py"',
-                            'bash -c "cd \\"$HYPERGROK_DESK_ROOT\\" && python3 tickets/send.py"'):
+                            'bash -c "cd \\"$HYPERGROK_DESK_ROOT\\" && python3 tickets/send.py"', """bash -c '"$HYPERGROK_DESK_ROOT"/tickets/send.py'"""):
                 with self.subTest(command=command):
                     self.assertAsks(bash(command))
             for command in ('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"', 'python "${env:HYPERGROK_DESK_ROOT}\\tickets\\send.py"',

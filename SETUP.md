@@ -122,10 +122,10 @@ Do not offer, draft or write a standing mandate during setup. Record `standing m
 
 Ask the user two questions, then write `/workspace/trading-desk/desk.md`:
 
-Record only verified Bot, group and member IDs as observed; mark uncreated, manual or unverified roles and any unverified Floor as pending rather than copying the desired seven-Bot/six-member inventory as an observed result.
-
 1. Engagement level: **research** (no key), **testnet** (play money, recommended to start), or **mainnet**.
 2. If testnet or mainnet: the Hyperliquid account address the desk should read (the main account, not an API wallet address).
+
+Record only verified Bot, group and member IDs as observed; mark uncreated, manual or unverified roles and any unverified Floor as pending rather than copying the desired seven-Bot/six-member inventory as an observed result.
 
 ```markdown
 # Desk record

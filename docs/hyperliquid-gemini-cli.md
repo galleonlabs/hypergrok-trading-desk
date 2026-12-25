@@ -8,6 +8,8 @@ HyperGrok is a Gemini CLI extension for Hyperliquid: seventeen agent skills for 
 gemini extensions install https://github.com/galleonlabs/hypergrok-trading-desk
 ```
 
+Gemini CLI now needs a Gemini Code Assist Standard or Enterprise licence, or a paid API key. Google [ended access](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) for free, AI Pro and AI Ultra accounts on 18 June 2026.
+
 Gemini CLI installs the latest GitHub release. The extension manifest is `gemini-extension.json`. Manifest validation is covered by the repository checks; a native installation of the current release has not been verified.
 
 Load `desk-operating-model` before asking the roles to act.

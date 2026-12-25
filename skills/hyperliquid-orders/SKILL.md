@@ -150,7 +150,7 @@ set_deadline(); res = exchange.bulk_orders(orders, grouping="normalTpsl")   # en
 print(res)
 ```
 
-Sell-side entries mirror this: `is_buy=False`, TP trigger below entry, SL trigger above, children `is_buy=True` with `p` **above** their triggers.
+Sell-side entries mirror this: `is_buy=False`, TP trigger below entry, SL trigger above, children `is_buy=True` with `p` **above** their triggers. Flip the `True` or `False` in every `bounded_px` call too; it decides which way the price rounds.
 
 The children come back as `waitingForFill` while the entry rests; they are placed once the entry fills (fully, or partially followed by a margin cancel), cancelled if the entry is cancelled, and when one child fills the sibling is cancelled (`siblingFilledCanceled`). Cancelling a partially filled entry cancels the children too; protect the filled part with a separate stop.
 
@@ -320,7 +320,7 @@ A whole-batch rejection (empty batch, non-reduce-only TP/SL, price far from refe
 - Rounding a price with more than 5 significant figures (`3000.1` for ETH is fine; `3000.15` is six figures and rejected; integers such as `63200` are always fine).
 - Forgetting `reduce_only=True` on stops and take-profits; a non-reduce-only trigger can open a new position, and non-reduce-only TP/SL in a batch is rejected outright.
 - Setting a market trigger's `p` equal to its trigger: it may not fill after a gap. Put `p` beyond the trigger by the ticket's bound (desk default 5% for stops, 1% for take-profits).
-- TP/SL sizes are fixed once placed. After an add or a partial close, re-place protection for the actual size (place new, then cancel old). For a part-filled entry, add a stop for the filled part and leave the attached one alone (`desk-incident-response` playbook B).
+- TP/SL sizes are fixed once placed. After an add or a partial close, re-place protection for the actual size (place new, then cancel old). For a part-filled entry, add a stop for the filled part, leave the attached one alone, and cancel the added one when the attached one goes live (`desk-incident-response` playbook B).
 - An `Ioc` entry with `normalTpsl` children that fills only partially leaves the filled part **unprotected**: the children are never placed (they need a full fill, or a partial fill followed by a margin cancel). Place a standalone stop for the filled size at once.
 - Trigger direction: a `sl` for a long has a trigger **below** mark; a `tp` above. Reversed for shorts. Triggers fire on **mark** price, not last trade.
 - Trying to `modify` a stop or take-profit, or to modify a limit into a price that would execute: both are rejected. Place-then-cancel instead.

@@ -37,7 +37,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 
 - Rejection string in the response (`error`): quote it, map it via `hyperliquid-api-reference` (price precision, minimum notional, insufficient margin, reduce-only would increase position, invalid tif...). Fix is a new ticket, not a tweak-and-resend.
 - Partial fill on an IOC: the unfilled remainder is gone and the position is smaller than the ticket. Any `normalTpsl` children were **never placed** (children appear only when the parent fills fully, or is partially filled and then margin-cancelled), so the filled part is unprotected: report the actual size and get a stop for that size placed at priority (playbook D).
-- For a partial fill on a resting order, the attached stop is inactive while the entry rests. Check for a separate active stop covering the filled size. If the fill is unprotected, follow playbook D. Manually cancelling the remainder cancels the attached orders too.
+- For a partial fill on a resting order, the attached stop is inactive while the entry rests. Check for a separate active stop covering the filled size. If the fill is unprotected, follow playbook D. That added stop is temporary: once the entry has filled in full and its attached stop is confirmed active, or the filled part has closed, cancel the added one, or together they sell more than the ticket bought. Have that cancel approved with the added stop, or raise its ticket then. Manually cancelling the remainder cancels the attached orders too.
 
 ### C. Position does not match expectation (too big, wrong side, unexpected market)
 

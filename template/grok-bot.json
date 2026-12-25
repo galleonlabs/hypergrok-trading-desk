@@ -18,12 +18,12 @@
     "hypergrok-bootstrap"
   ],
   "skills": [
-    {"name": "desk-execution-protocol", "path": "skills/desk-execution-protocol/SKILL.md", "sha256": "88fdf245f773894dcbcf07ad0366ca4929ba8b65680572ca207bdadf3e303572"},
-    {"name": "desk-incident-response", "path": "skills/desk-incident-response/SKILL.md", "sha256": "816394492ca329135abc08de1b8857c75abfccd18ebb22f2d6f32f522b4a0eef"},
+    {"name": "desk-execution-protocol", "path": "skills/desk-execution-protocol/SKILL.md", "sha256": "d4473048cf2078bbeba4ca540ce0f21063683022e000aff2d7d4b1a5b85c7293"},
+    {"name": "desk-incident-response", "path": "skills/desk-incident-response/SKILL.md", "sha256": "bd9dd5001fb0790d96c8f87e7dea29868c06d466b0090733e808e0a457f48913"},
     {"name": "desk-monitoring", "path": "skills/desk-monitoring/SKILL.md", "sha256": "6077ea4ed282bd32ba692eee3d19f79af0ed2946ef26e4163f04c733ddf14b24"},
     {"name": "desk-operating-model", "path": "skills/desk-operating-model/SKILL.md", "sha256": "52dec36522f390ef8144e0c54203035ececde8dfe0fa490f7195330f0186ac45"},
     {"name": "desk-post-trade-review", "path": "skills/desk-post-trade-review/SKILL.md", "sha256": "dd46e3461e4c2e3671e7faa9f32b27d0593e200243b2bfbb856603701c8ca7e9"},
-    {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "87e81f96f85b0c1cb3f958214827f5d5879c23bf497a68a589141d4d0538e4b6"},
+    {"name": "desk-risk-limits", "path": "skills/desk-risk-limits/SKILL.md", "sha256": "ac7ed3f9187156813542b568234e727ab1093050c2d5d9dc918c83d47beb4b76"},
     {"name": "desk-strategy-lab", "path": "skills/desk-strategy-lab/SKILL.md", "sha256": "a48c61094825d6ed368cd14533ee2158543d19365faf87d95806e90353f4c37b"},
     {"name": "desk-trade-lifecycle", "path": "skills/desk-trade-lifecycle/SKILL.md", "sha256": "898bf8975ab9d8b9e7a1d9e809dfe8525c6eb7b3492993cb80d7e52356332ac0"},
     {"name": "hypergrok-bootstrap", "path": "skills/hypergrok-bootstrap/SKILL.md", "sha256": "5a2428f4d4c6ba60b09fcfba57212a308ee8ed4a6abd88767d822f2c39e0b336"},
@@ -31,7 +31,7 @@
     {"name": "hyperliquid-advanced", "path": "skills/hyperliquid-advanced/SKILL.md", "sha256": "ad9ccc7fb1ca5a18745eceb2418b0c21451c9a0b937b2b0f1d717c064783183d"},
     {"name": "hyperliquid-api-reference", "path": "skills/hyperliquid-api-reference/SKILL.md", "sha256": "50012884e2f085e016cc38f50d16c961b3b3f4ba102e32e4933d45eeb48ee971"},
     {"name": "hyperliquid-market-data", "path": "skills/hyperliquid-market-data/SKILL.md", "sha256": "9441d6e5f2c6e329fb5a5ee4a93a7be25a4fa4c3269dd0dbf7281e09c2596bea"},
-    {"name": "hyperliquid-orders", "path": "skills/hyperliquid-orders/SKILL.md", "sha256": "48f83082d419f9bc7083d75da9e447c375e26e823b5cfbc200248e79a42fe17b"},
+    {"name": "hyperliquid-orders", "path": "skills/hyperliquid-orders/SKILL.md", "sha256": "277ad822437f8ccc97994397deeec8f9ce4e07977ffaae1a078139b10336e6ee"},
     {"name": "hyperliquid-positions", "path": "skills/hyperliquid-positions/SKILL.md", "sha256": "b28ad86f63837d23e9e093ca895952100610a7dc848f5be4caed495b081baea5"},
     {"name": "hyperliquid-setup", "path": "skills/hyperliquid-setup/SKILL.md", "sha256": "98cb7cb28c6a67a854aa5a730c36e6287d70ff82d24e96843a9b7e08292445cd"},
     {"name": "hyperliquid-websocket", "path": "skills/hyperliquid-websocket/SKILL.md", "sha256": "e95427b4a2731ac595946a4fa82dce55a0da3996dc8e2c3a5425a76d5bc4ced5"}

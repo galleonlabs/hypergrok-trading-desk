@@ -3,7 +3,7 @@ name: desk-risk-limits
 description: How the Risk Manager writes the desk's risk limits with the user, sizes every proposed trade from live account state and Hyperliquid's real constraints, checks the book, and issues a PASS or REJECT with exact ticket fields. Use for setting up or changing limits, sizing any trade, and answering "how's the book".
 license: MIT
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   author: Galleon Labs
   category: desk
 ---
@@ -63,7 +63,7 @@ Inputs you need before you start: entry price, stop price, side, market, the cur
 
 - Account: `clearinghouseState` for equity (`marginSummary.accountValue`), free margin (`accountValue - totalMarginUsed`), positions (`assetPositions[].position`: `coin`, `szi`, `entryPx`, `leverage`, `liquidationPx`, `marginUsed`, `unrealizedPnl`) and open orders via `openOrders` / `frontendOpenOrders`; and `activeAssetData` for the market, whose `availableToTrade` (buy, sell) and `maxTradeSzs` are the exchange's own figures for what can be opened at the account's current leverage setting. Skill: `hyperliquid-account`.
 - Market: `meta` for the asset's `szDecimals`, `maxLeverage` and its margin table; `metaAndAssetCtxs` for mark and mid; `l2Book` depth from the Market Analyst's evidence. Skill: `hyperliquid-market-data`.
-- Day PnL: start-of-day equity from the journal or `portfolio`, current equity now.
+- Day PnL: since 00:00 UTC, as a percentage of equity at the start of that day, from the day PnL command in `hyperliquid-account`. Not the change in account value, which transfers distort. No result, or an unclear account mode, is `missing input`.
 
 Read `userAbstraction` before choosing the equity and margin basis. Use the account-mode rules in `hyperliquid-account`; adding spot USDC to a perp summary can count the same collateral twice. An unsupported or unclear basis is `missing input`, not permission to use whichever balance is larger.
 
@@ -98,7 +98,7 @@ check             positions_after <= max_positions ; cluster count within cluste
 check             market in allowed list ; stop present ; daily loss stop not hit
 ```
 
-For a ticket under a standing mandate, the mandate's per-trade risk, total open risk, leverage, daily loss stop and markets replace the matching limits-file values and the two desk-ceiling lines above (section 5).
+For a ticket under a standing mandate, the mandate's per-trade risk, total open risk, leverage, daily loss stop and markets replace the matching limits-file values, the 20x in `max_lev_here` and the two desk-ceiling lines above (section 5). The tier maximum always applies.
 
 `R` for the ticket is `stop_distance` in USD per unit, and targets are quoted in R by the user, never invented by the desk. Size, though, comes from `stressed_distance`, so the ticket carries both and says which did what.
 
@@ -155,7 +155,7 @@ A standing mandate is an optional block the user writes in `desk.md` ([Standing 
 - Size with the arithmetic in section 2, with the mandate's limits in place of the limits-file per-trade risk, total open risk, leverage, daily loss stop and markets. The mandate may set values above the section 0 defaults; that is the user's decision, recorded in their block. The exchange's tier maximum, minimum order value, size decimals, the mandatory exchange-resting stop and the limits file's other settings still apply.
 - Count today's mandate entries from the journal when `max new entries per day` is set, and read day PnL against start-of-day equity for the mandate's `daily loss stop`.
 - Add two lines to the PASS and ticket: `authority: standing mandate <written> sha <fingerprint>`, and `mandate check:` with each field, its value for this ticket and `ok`, as shown in the doc. A field that fails is a REJECT naming it.
-- When the day's loss reaches the mandate's stop, REJECT every new mandate ticket from that moment, alert the user and have the Trade Reviewer journal `mandate suspended  mandate <written>  reason daily-loss-stop` at once. That line suspends the mandate until 00:00 UTC whatever the block says.
+- When the day's loss reaches the mandate's stop, REJECT every new mandate ticket from that moment, alert the user and have the Trade Reviewer journal `mandate suspended  mandate <written>  reason daily-loss-stop` at once, in the file named by the UTC date, then rerun the validator and require `suspended` (it exits 1). That line suspends the mandate until 00:00 UTC whatever the block says.
 - Stale or unreadable account or market data is a REJECT for `missing input` on that ticket. A position found without a resting stop gets a protective stop at priority. Both are alerts, not suspensions.
 
 ## Pitfalls

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the published Decimal helpers without importing a wallet or contacting a venue."""
+"""Run the published order code against stand-ins: no SDK, wallet, signature or venue."""
 import ast
 from contextlib import redirect_stdout
 from io import StringIO
@@ -8,7 +8,9 @@ from decimal import Decimal, ROUND_DOWN, ROUND_UP, ROUND_HALF_UP
 from pathlib import Path
 import random
 import re
+import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 text = (ROOT / 'skills/hyperliquid-orders/SKILL.md').read_text()
@@ -32,23 +34,139 @@ spot_namespace = dict(Decimal=Decimal, ROUND_DOWN=ROUND_DOWN, ROUND_UP=ROUND_UP,
 exec(compile(spot_helpers, '<published spot helpers>', 'exec'), spot_namespace)
 
 
+NOW = 1_800_000_000_000
+
+
+class OfflineExchange:
+    """Stands in for the SDK client: any method call becomes one `post`, as the SDK does after signing."""
+
+    def __init__(self, wallet, base_url, account_address, timeout):
+        self.base_url, self.timeout, self.expires_after, self.sent = base_url, timeout, None, []
+
+    def set_expires_after(self, value):
+        self.expires_after = value
+
+    def post(self, path, payload):
+        self.sent.append(payload)
+        return {'status': 'ok', 'response': {'type': 'default'}}
+
+    def __getattr__(self, name):
+        return lambda *args, **options: self.post('offline', {
+            'nonce': NOW, 'expiresAfter': self.expires_after, 'name': name, 'args': args, 'options': options})
+
+
+def python_blocks(name):
+    return re.findall(r'```python\n(.*?)\n```', (ROOT / f'skills/hyperliquid-{name}/SKILL.md').read_text(), re.S)
+
+
+def run_published(block, scope):
+    """Run one published snippet; return what it sent, what it printed and whether it refused."""
+    sent = scope['exchange'].sent if 'exchange' in scope else []
+    before, refused, output = len(sent), False, StringIO()
+    with redirect_stdout(output):
+        try:
+            exec(compile(block.replace('"0x..."', repr('0x' + '0' * 32)), '<published snippet>', 'exec'), scope)
+        except SystemExit:
+            refused = True
+    return sent[before:], output.getvalue(), refused
+
+
+def published_header(ticket_expiry=NOW + 1_800_000, network=None, size='0.5'):
+    """The whole published header, with stand-ins for the SDK, the key and the network."""
+    info = SimpleNamespace(
+        meta=lambda: {'universe': [{'name': 'ETH', 'szDecimals': 4}]}, all_mids=lambda: {'ETH': '3000.05'},
+        user_state=lambda _: {'assetPositions': [{'position': {'coin': 'ETH', 'szi': size}}]},
+        post=lambda *_: {'leverage': {'type': 'cross', 'value': 3}})
+    modules = {
+        'eth_account': SimpleNamespace(Account=SimpleNamespace(from_key=lambda _: 'offline-wallet')),
+        'hyperliquid': SimpleNamespace(), 'hyperliquid.exchange': SimpleNamespace(Exchange=OfflineExchange),
+        'hyperliquid.info': SimpleNamespace(Info=lambda *_, **__: info),
+        'hyperliquid.utils': SimpleNamespace(constants=SimpleNamespace(MAINNET_API_URL='mainnet', TESTNET_API_URL='testnet')),
+        'hyperliquid.utils.signing': SimpleNamespace(get_timestamp_ms=lambda: NOW),
+        'hyperliquid.utils.types': SimpleNamespace(
+            Cloid=SimpleNamespace(from_str=lambda raw: SimpleNamespace(to_raw=lambda: raw))),
+    }
+    environ = {'HYPERLIQUID_PRIVATE_KEY': 'offline-fixture', 'HYPERLIQUID_ACCOUNT_ADDRESS': 'offline-account'}
+    if network:
+        environ['HYPERLIQUID_NETWORK'] = network
+    scope = {'oid': 1}
+    with patch.dict(sys.modules, modules), patch.dict('os.environ', environ, clear=True):
+        run_published(header, scope)
+    if ticket_expiry is not None:
+        scope['TICKET_EXPIRY_MS'] = ticket_expiry
+    return scope
+
+
+class PublishedSendsTest(unittest.TestCase):
+    SENDS = [(name, block) for name in ('orders', 'positions') for block in python_blocks(name)
+             if 'exchange.' in block and block != header]
+
+    def test_testnet_is_the_default_and_mainnet_is_asked_for_by_name(self):
+        for network, expected in ((None, 'testnet'), ('testnet', 'testnet'), ('typo', 'testnet'), ('mainnet', 'mainnet')):
+            with self.subTest(network=network):
+                self.assertEqual(published_header(network=network)['exchange'].base_url, expected)
+        self.assertIn('const isTestnet = (process.env.HYPERLIQUID_NETWORK ?? "testnet") !== "mainnet";', text)
+
+    def test_every_send_carries_a_deadline_inside_the_ticket(self):
+        self.assertEqual(len(self.SENDS), 9)
+        for expiry, deadline in ((NOW + 1_800_000, NOW + 60_000), (NOW + 20_000, NOW + 20_000), (NOW, None), (None, None)):
+            for name, block in self.SENDS:
+                with self.subTest(skill=name, block=block.splitlines()[0], expiry=expiry):
+                    scope = published_header(expiry)
+                    sent, printed, refused = run_published(block, scope)
+                    self.assertEqual(refused, deadline is None)
+                    self.assertEqual(bool(sent), deadline is not None)
+                    for payload in sent:
+                        self.assertEqual(payload['expiresAfter'], deadline)
+                        self.assertIn(f"nonce {payload['nonce']} expiresAfter {deadline}", printed)
+                        orders = payload['args'][0] if payload['name'] == 'bulk_orders' else [payload['options']]
+                        for order in orders:
+                            if payload['name'] in ('order', 'bulk_orders', 'modify_order'):
+                                self.assertIn(order['cloid'].to_raw(), printed, 'every cloid is printed before the send')
+        self.assertIn('const deadline = Math.min(Date.now() + 60_000, ticketExpiryMs);', text)
+        self.assertIn('new ExchangeClient({ transport, wallet, defaultExpiresAfter, nonceManager })', text)
+
+    def test_protective_orders_only_reduce_and_can_fill_past_their_trigger(self):
+        stop, = [block for _, block in self.SENDS if 'pos = ' in block and '"tpsl": "sl"' in block]
+        for size, buys in (('0.5', False), ('-0.5', True)):
+            with self.subTest(size=size):
+                (payload,), _, _ = run_published(stop, published_header(size=size))
+                _, is_buy, amount, worst, kind = payload['args']
+                self.assertEqual((is_buy, amount), (buys, 0.5))
+                self.assertTrue(payload['options']['reduce_only'])
+                trigger = kind['trigger']['triggerPx']
+                self.assertTrue(worst > trigger if buys else worst < trigger)
+        bracket, = [block for _, block in self.SENDS if 'normalTpsl' in block]
+        (payload,), _, _ = run_published(bracket, published_header())
+        entry, *children = payload['args'][0]
+        self.assertEqual(payload['options'], {'grouping': 'normalTpsl'})
+        self.assertFalse(entry['reduce_only'])
+        self.assertEqual(len(children), 2)
+        for child in children:
+            self.assertTrue(child['reduce_only'])
+            self.assertNotEqual(child['is_buy'], entry['is_buy'])
+            self.assertLess(child['limit_px'], child['order_type']['trigger']['triggerPx'])
+
+
 class OrderRoundingTest(unittest.TestCase):
     def test_published_close_keeps_ticket_bound_for_longs_and_shorts(self):
         positions = (ROOT / 'skills/hyperliquid-positions/SKILL.md').read_text()
         snippet = re.search(r'## Close a position.*?```python\n(.*?)\n```', positions, re.S).group(1)
         for signed_size, reference in (('0.1234', '3000.04'), ('-0.1234', '3000.06')):
             with self.subTest(size=signed_size):
-                sent = []
+                sent, deadlines = [], []
                 info = SimpleNamespace(
                     user_state=lambda _: {'assetPositions': [{'position': {'coin': 'ETH', 'szi': signed_size}}]},
                     all_mids=lambda: {'ETH': reference},
                 )
                 exchange = SimpleNamespace(order=lambda *args, **kwargs: sent.append((args, kwargs)))
                 scope = dict(namespace, info=info, exchange=exchange, ACCOUNT='offline-fixture',
-                             new_cloid=lambda: SimpleNamespace(to_raw=lambda: 'offline-cloid'))
+                             new_cloid=lambda: SimpleNamespace(to_raw=lambda: 'offline-cloid'),
+                             set_deadline=lambda: deadlines.append(len(sent)))
                 with redirect_stdout(StringIO()):
                     exec(compile(snippet, '<published close>', 'exec'), scope)
                 self.assertEqual(len(sent), 1)
+                self.assertEqual(deadlines, [0], 'the deadline is set once, before the send')
                 (coin, buy, size, price, order_type), options = sent[0]
                 self.assertEqual(coin, 'ETH')
                 self.assertEqual(buy, Decimal(signed_size) < 0)
@@ -59,7 +177,7 @@ class OrderRoundingTest(unittest.TestCase):
                 encoded_price = Decimal(format(price, '.8f'))
                 self.assertTrue(encoded_price <= bound if buy else encoded_price >= bound)
 
-    def test_published_readiness_requires_matching_role_and_unexpired_agent(self):
+    def test_published_readiness_requires_matching_role_and_unexpired_named_agent(self):
         setup = (ROOT / 'skills/hyperliquid-setup/SKILL.md').read_text()
         snippet = re.search(r'## 5\. Readiness check.*?```python\n(.*?)\n```', setup, re.S).group(1)
         tree = ast.parse(snippet)
@@ -71,7 +189,7 @@ class OrderRoundingTest(unittest.TestCase):
             ('agent', 'account', 999999, False),
             ('missing', 'account', 1000001, False),
             ('agent', 'different-account', 1000001, False),
-            ('agent', 'account', None, True),
+            ('agent', 'account', None, False),
         ):
             with self.subTest(role=role, account=acts_for, expiry=expiry):
                 agents = [] if expiry is None else [{'address': 'agent', 'validUntil': expiry, 'name': 'desk'}]
@@ -109,7 +227,7 @@ class OrderRoundingTest(unittest.TestCase):
                 encoded = Decimal(str(namespace['bounded_px']('ETH', trigger, slippage, False)))
                 self.assertGreaterEqual(encoded, floor)
                 self.assertLess(encoded, Decimal(trigger))
-        self.assertIn('Decimal.ROUND_UP', ts)
+        self.assertIn('toDecimalPlaces(0, isBuy ? Decimal.ROUND_DOWN : Decimal.ROUND_UP)', ts)
         self.assertNotIn("SDK's documented directional rounding", ts)
 
     def test_buy_ceiling_and_sell_floor(self):

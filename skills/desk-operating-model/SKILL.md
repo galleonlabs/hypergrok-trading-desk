@@ -3,7 +3,7 @@ name: desk-operating-model
 description: How the HyperGrok trading desk works as a team of Grok Bots - roles, seats, shared workspace, evidence standard, approval model and handoff format. Use when setting up the desk, when a Bot is unsure who owns something, or when a request does not fit the normal trade lifecycle.
 license: MIT
 metadata:
-  version: "1.3.1"
+  version: "1.3.2"
   author: Galleon Labs
   category: desk
 ---
@@ -48,7 +48,7 @@ All Bots share one cloud computer, one browser and one filesystem, so Bot names 
   research/<coin>.md, calendar.md     dossiers and the catalyst calendar
   strategies/<name>/                  the user's strategy lab (RULES.md, data.md, backtest.py, runs/)
   data/<name>/                        research bundles: manifest, sources, candles, funding
-  journal/YYYY-MM-DD.md               desk journal, owned by the Trade Reviewer
+  journal/YYYY-MM-DD.md               desk journal, UTC date, owned by the Trade Reviewer
   journal/incidents/INC-YYYYMMDD-NN.md  one file per incident
   watch/                              watch scripts and their logs
 ```

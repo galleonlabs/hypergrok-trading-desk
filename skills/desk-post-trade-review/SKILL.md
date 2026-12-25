@@ -3,7 +3,7 @@ name: desk-post-trade-review
 description: The Trade Reviewer's procedure for journaling desk activity and reviewing trades from the exchange record - process graded separately from outcome, execution costs measured, one repeatable finding per review, plus the weekly desk review. Use after any send, when a trade closes, on the weekly routine, or when the user asks "how did that go".
 license: MIT
 metadata:
-  version: "1.1.2"
+  version: "1.1.3"
   author: Galleon Labs
   category: desk
 ---
@@ -14,7 +14,7 @@ The journal is the desk's memory; the review is how the desk learns. Both come f
 
 ## 1. Journal
 
-`/workspace/trading-desk/journal/YYYY-MM-DD.md`, one file per active day, appended in time order. Entry types:
+`/workspace/trading-desk/journal/YYYY-MM-DD.md`, one file per active day, named by the UTC date and appended in time order. Entry types:
 
 ```
 14:02 UTC  HG-20260816-01 opened   ETH-PERP long idea (user); status evidence

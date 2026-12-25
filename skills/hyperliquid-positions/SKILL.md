@@ -3,7 +3,7 @@ name: hyperliquid-positions
 description: Manage Hyperliquid perp positions and margin from the desk computer - read positions and margin, set leverage and cross/isolated mode, add, remove or top up isolated margin, understand margin tiers and liquidation price, close a position with a reduce-only IOC, and clean up orphaned orders. Write actions are Execution Trader only, on an approved or mandate-covered ticket. Use for leverage changes, closes, protection checks and margin questions.
 license: MIT
 metadata:
-  version: "1.2.3"
+  version: "1.2.4"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -56,19 +56,19 @@ Python equivalents: `info.user_state(ADDR)`, `info.meta()`; the header from `hyp
 Do this **before** the entry the ticket refers to. Leverage is checked when a position is opened (`margin required = size x mark / leverage`); the leverage of an existing position can be raised without closing it, which frees margin and moves the isolated liquidation price, and lowering it needs enough free margin to cover the higher initial margin. Either way, tell the user what changes.
 
 ```python
-# header from hyperliquid-orders (info, exchange, ACCOUNT)
-res = exchange.update_leverage(3, "ETH", is_cross=True)     # 3x cross
+# header from hyperliquid-orders (info, exchange, ACCOUNT, set_deadline)
+set_deadline(); res = exchange.update_leverage(3, "ETH", is_cross=True)     # 3x cross
 # res = exchange.update_leverage(5, "ETH", is_cross=False)  # 5x isolated
 print(res)                                                    # {"status":"ok","response":{"type":"default"}}
-print(next((p["position"]["leverage"] for p in info.user_state(ACCOUNT)["assetPositions"] if p["position"]["coin"] == "ETH"), "no open ETH position"))
+print(info.post("/info", {"type": "activeAssetData", "user": ACCOUNT, "coin": "ETH"})["leverage"])   # confirms it with or without a position
 ```
 
-If the market has no open position yet, confirm afterwards by placing the entry and reading `leverage` on the resulting position, or via `activeAssetData` (`{"type":"activeAssetData","user":ADDR,"coin":"ETH"}`), which reports the account's current leverage setting and available-to-trade for that market.
+`activeAssetData` reports the account's current leverage setting and available-to-trade for that market. `clearinghouseState` shows leverage only on an open position, so it cannot confirm a change on a flat market.
 
 Add isolated margin to an existing isolated position (USD amount):
 
 ```python
-res = exchange.update_isolated_margin(50.0, "ETH")            # adds 50 USDC of margin to the ETH isolated position
+set_deadline(); res = exchange.update_isolated_margin(50.0, "ETH")            # adds 50 USDC of margin to the ETH isolated position
 ```
 
 A negative amount removes margin (`strictIsolated` markets refuse removal). To aim at a leverage instead of a USD amount, `topUpIsolatedOnlyMargin` sets the isolated margin of an isolated-only position to what that leverage needs; Python 0.24.1 has no method, so use `send_l1({"type": "topUpIsolatedOnlyMargin", "asset": a, "leverage": "3"})` from `hyperliquid-advanced`. Each is its own ticket; a mandate covers none of them beyond what the ticket itself needs.
@@ -88,7 +88,7 @@ sz = round_sz(coin, abs(szi))
 mid = info.all_mids()[coin]
 px = bounded_px(coin, mid, slippage, is_buy)
 cloid = new_cloid(); print("cloid", cloid.to_raw(), "bound", px, "size", sz)
-res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Ioc"}}, reduce_only=True, cloid=cloid)
+set_deadline(); res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Ioc"}}, reduce_only=True, cloid=cloid)
 print(res)
 # exchange.market_close also sends a reduce-only IOC, but its nearest price rounding can widen a ticket bound.
 # Use bounded_px above for an exact approved floor/ceiling; an IOC can partially fill or leave a remainder.

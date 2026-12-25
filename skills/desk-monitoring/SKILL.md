@@ -3,7 +3,7 @@ name: desk-monitoring
 description: How the desk watches markets and the account between trades using Grok Bot routines and WebSocket or polling watches - the desk brief, book checks, funding and price watches, alert conditions and what a watch may and may not do. Use when the user asks for briefings, alerts, "watch X" or scheduled checks.
 license: MIT
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   author: Galleon Labs
   category: desk
 ---
@@ -66,7 +66,7 @@ Common watch conditions:
 | Order filled or cancelled | `orderUpdates`, `userFills` | Execution Trader, Trade Reviewer |
 | Margin ratio above X or liquidation distance below Y | `clearinghouseState` | user, Risk Manager, Desk Lead |
 | Position without a resting stop | `clearinghouseState` + `frontendOpenOrders`, leaving out stops still waiting on an unfilled entry | Risk Manager, Desk Lead (incident) |
-| Daily loss stop approached (80%) or hit | `clearinghouseState` vs start-of-day equity | user, Risk Manager |
+| Daily loss stop approached (80%) or hit | day PnL since 00:00 UTC (`hyperliquid-account`) | user, Risk Manager |
 | Exchange unreachable for more than N minutes | any `/info` call failing | Desk Lead |
 
 An alert message carries: what fired, the value and the threshold, the source and UTC time, and the proposal id if related. Alerts do not include instructions to trade.

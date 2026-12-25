@@ -3,7 +3,7 @@ name: hyperliquid-websocket
 description: Subscribe to every documented Hyperliquid WebSocket feed from the desk computer - compressed asset contexts and diff books, order book, trades, candles, best bid/offer, outcome updates, and per-account fills, orders, events, balances and TWAPs - with raw JSON, Python SDK and TypeScript examples, plus how to run a supervised watch that logs to a file and alerts. Read-only. Use for monitoring, fill notifications and any watch that polling would make expensive.
 license: MIT
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -130,7 +130,7 @@ For a public price/book watch, refresh that market's snapshot and reset its cond
 
 ```bash
 websocat -n wss://api.hyperliquid-testnet.xyz/ws <<'EOF'
-{"method":"subscribe","subscription":{"type":"allMids"}}
+{"method":"subscribe","subscription":{"type":"bbo","coin":"ETH"}}
 EOF
 ```
 

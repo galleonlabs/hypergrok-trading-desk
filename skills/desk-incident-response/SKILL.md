@@ -3,7 +3,7 @@ name: desk-incident-response
 description: What the desk does when something goes wrong on Hyperliquid - unknown send results, unexpected fills or positions, unprotected positions, stuck or orphaned orders, API outages, rate limiting, and suspected API wallet compromise. Contain first, reconcile from the exchange record, act only through approved tickets, then review. Use the moment anything does not match the ticket.
 license: MIT
 metadata:
-  version: "1.2.3"
+  version: "1.2.4"
   author: Galleon Labs
   category: desk
 ---
@@ -24,7 +24,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 
 ## Playbooks
 
-### A. Unknown send result (timeout, 5xx, exception after send)
+### A. Unknown send result (timeout, 5xx, unreadable reply, exception after send)
 
 1. Do not resend.
 2. `orderStatus` by cloid; `openOrders`; `userFills` since the send; `clearinghouseState`.
@@ -70,7 +70,7 @@ The Desk Lead confirms an owner (usually the Execution Trader for order/position
 Signs: orders or fills the desk did not send, leverage changes nobody approved, unfamiliar `cloid`s.
 
 1. The user revokes the API wallet immediately in the Hyperliquid app (the API page, `/API`) - the desk cannot do this for them and must not delay them.
-2. Once revoked, the desk's key is dead; the Execution Trader confirms sends fail.
+2. Confirm the revocation by reads on the same network, never by a test send: `userRole` for the API wallet address no longer returns `agent`, and `extraAgents` no longer lists it. If it still shows `agent`, the key is live: have the user remove it again. Check `extraAgents` for wallets the user does not recognise and `openOrders` for orders still resting.
 3. Read the full `historicalOrders` and `userFills` since the last known-good time; Risk Manager assesses exposure; emergency reduce or protection tickets as needed after the user creates a fresh API wallet and re-provisions it through the secure secret store.
 4. Rotate: new key through the secure secret card only; nothing pasted in chat; journal the rotation time.
 5. Incident review with a timeline.

@@ -3,14 +3,14 @@ name: desk-execution-protocol
 description: The Execution Trader's procedure for turning an approved ticket into one Hyperliquid action and reconciling it - the pre-send checklist, order construction rules, single-send discipline, unknown-result handling, the execution report, the other ticket actions (TWAP, trailing stop, scale, outcome split and merge, margin top-ups, priority and builder fees) and the guided procedures the user performs. Use before and after every send, cancel, modify, leverage change or close.
 license: MIT
 metadata:
-  version: "1.3.1"
+  version: "1.3.2"
   author: Galleon Labs
   category: desk
 ---
 
 # Execution protocol
 
-This is the only skill on the desk that ends with a request to Hyperliquid's `/exchange` endpoint, and only the Execution Trader uses it. The API mechanics live in `hyperliquid-orders`, `hyperliquid-positions` and `hyperliquid-advanced`; this skill is the discipline around them.
+Every request to Hyperliquid's `/exchange` endpoint goes through this procedure, and only the Execution Trader sends one. The API mechanics live in `hyperliquid-orders`, `hyperliquid-positions` and `hyperliquid-advanced`; this skill is the discipline around them.
 
 ## Inputs
 
@@ -39,7 +39,7 @@ Run every item and write the result under `## execution` before sending. Any fai
 
 ## Unknown results
 
-A timeout, connection reset, HTTP 5xx, or a client exception after the request left the machine is an **unknown result**. Treat it as possibly executed:
+A timeout, connection reset, HTTP 5xx, a reply that cannot be read, or a client exception after the request left the machine is an **unknown result**. The TypeScript client's `ApiRequestError` is not one: it carries the exchange's answer. Treat it as possibly executed:
 
 1. Do not resend.
 2. Query `orderStatus` for the cloid; check `openOrders` and `userFills` for it; check `clearinghouseState` for a position change.
@@ -67,8 +67,8 @@ Update the risk reservation with those same facts. A resting remainder or unknow
 Each is its own ticket (suffix `-B`, `-C`...) with its own PASS and approval by id, unless a standing approval in `desk.md` covers it (reduce-only protection or orphan clean-up, nothing else), or the action is inside a valid standing mandate. A mandate covers cancels, modifies, closes and setting a market's leverage to what the ticket needs; it never covers a margin-mode change the ticket does not need, an isolated-margin top-up, a dead-man's switch, a TWAP, a trailing stop, a scale order, an outcome order or split, merge or negate, a priority-fee or builder-fee order, or a rate-limit purchase.
 
 - **Cancel:** by cloid where you have it, else by oid from `openOrders`. Confirm removal from `openOrders`.
-- **Modify:** Hyperliquid's `modify`/`batchModify` cancels a resting limit order and places the replacement in one action (new oid, fresh cloid); the replacement must itself rest (`Alo`, or a non-executable `Gtc`). Stops and take-profits cannot be modified: place the new trigger order, confirm it is resting, then cancel the old one, so the position is never unprotected.
-- **Leverage or margin mode:** `updateLeverage` before the entry, on a flat market or with the user aware of the effect on an existing position. Confirm from `clearinghouseState`.
+- **Modify:** Hyperliquid's `modify`/`batchModify` cancels a resting limit order and places the replacement in one action (new oid, fresh cloid); the replacement must itself rest (`Alo`, or a non-executable `Gtc`). Do not modify an entry with an attached stop or take-profit: cancel it, reconcile, and send a new bracket (`hyperliquid-orders`). Stops and take-profits cannot be modified: place the new trigger order, confirm it is resting, then cancel the old one, so the position is never unprotected.
+- **Leverage or margin mode:** `updateLeverage` before the entry, on a flat market or with the user aware of the effect on an existing position. Confirm that `activeAssetData` shows the ticket's type and value; `clearinghouseState` shows leverage only on an open position.
 - **Close:** reduce-only IOC at a slippage-bounded price for the position size read live seconds before the send. Then read `clearinghouseState` again: if the position is gone, cancel the orphaned protective orders; if it only shrank (a partial fill on the close), the remainder is still open and still needs its stop, so resize protection before cancelling anything. Report which case it was.
 - **Dead-man's switch:** `scheduleCancel` only when the user asks for it, with the time written in the report; remember it cancels all of the account's open orders when it fires.
 - **TWAP, trailing stop, scale:** the ticket states every field the action carries (`hyperliquid-advanced`). Risk sizes a TWAP at 3% slippage per slice and a trailing stop as an unbounded market fill. A trailing stop is never the position's protective stop. A scale ticket lists every leg; reconcile each leg's cloid.

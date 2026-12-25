@@ -3,7 +3,7 @@ name: hypergrok-bootstrap
 description: Build and verify a HyperGrok trading desk from the pinned public release. Use for first-run setup, repair, or a readiness check. Starts with a live zero-key Opening Bell, installs the seven role profiles and seventeen shared skills, prepares the Trading Floor, and returns an evidence receipt. Read-only by default; never requests a wallet or places an order.
 license: MIT
 metadata:
-  version: "1.0.21"
+  version: "1.0.22"
   author: Galleon Labs
   category: desk
 ---

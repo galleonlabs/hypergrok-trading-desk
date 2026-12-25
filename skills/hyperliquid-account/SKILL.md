@@ -3,7 +3,7 @@ name: hyperliquid-account
 description: Read a Hyperliquid account from the desk computer - positions and margin, spot balances, open orders including trigger details, fills, funding paid, ledger updates, order status by oid or cloid, historical orders, portfolio history, fee tier, rate-limit budget, builder approvals, staking, lending, outcome balances, sub-accounts and vaults - with curl and Python SDK examples. Read-only, needs only the account address. Use for sizing inputs, book checks, reconciliation and reviews.
 license: MIT
 metadata:
-  version: "1.0.4"
+  version: "1.0.5"
   author: Galleon Labs
   category: hyperliquid
   network-default: testnet
@@ -111,6 +111,20 @@ hl "{\"type\":\"extraAgents\",\"user\":\"$ADDR\"}" | jq '.[] | {address, name, v
 
 `portfolio` gives PnL and account-value history per period (`day`, `week`, `month`, `allTime`, and perp-only variants); `userFees` gives the account's base taker (`userCrossRate`) and maker (`userAddRate`) rates; apply the documented referral, collateral, stable-pair and HIP-3 deployer/growth modifiers for the chosen market before estimating costs, then reconcile actual `fee` and `feeToken` from fills; `userRateLimit` shows the address's action budget (`nRequestsUsed`, `nRequestsCap`, `cumVlm`); `userRole` classifies an address (`user`, `agent`, `vault`, `subAccount`, `missing`); `extraAgents` lists approved API wallets with expiry. Python: `info.portfolio(ADDR)`, `info.user_fees(ADDR)`, `info.user_rate_limit(ADDR)`, `info.user_role(ADDR)`, `info.extra_agents(ADDR)`.
 
+Day PnL for a daily loss stop comes from the same history. `day` and `perpDay` are rolling windows that end now, so their last value is not today's result; measure from 00:00 UTC:
+
+```bash
+W=perpDay   # standard mode; use W=day under unifiedAccount or portfolioMargin
+hl "{\"type\":\"portfolio\",\"user\":\"$ADDR\"}" | jq --arg w "$W" '((now/86400|floor)*86400000) as $midnight | .[] | select(.[0]==$w) | .[1] as $h
+  | ($h.accountValueHistory | map(select(.[0]<=$midnight)) | last) as $start
+  | ($h.pnlHistory | map(select(.[0]<=$midnight)) | last) as $before | ($h.pnlHistory | map(select(.[0]>$midnight)) | first) as $after
+  | if $start == null or $before == null then "missing input: no point before 00:00 UTC" else
+      ([$before, $after] | map(select(.) | ($h.pnlHistory[-1][1]|tonumber) - (.[1]|tonumber)) | min) as $pnl
+      | {start: ($start[0]/1000|todate), start_equity: $start[1], day_pnl: $pnl, day_pnl_pct: ($pnl / ($start[1]|tonumber) * 100)} end'
+```
+
+Points are about two hours apart, so it measures from the last one before midnight and the first one after, and reports the worse. Do not use the change in account value instead: deposits, withdrawals and collateral moves distort it. `perpDay` covers every perp dex and leaves out spot.
+
 Per-market account data (leverage setting, available to trade, max trade sizes) without opening a position: `hl "{\"type\":\"activeAssetData\",\"user\":\"$ADDR\",\"coin\":\"ETH\"}"`.
 
 To verify signing scope, query `userRole` for the public **API wallet** address separately: require `role: agent` with `data.user` equal to the ticket's account, on the ticket's network, and check its unexpired approval in `extraAgents`. Record those fresh reads before sending. A successful unsigned `/info` account query works without a key and cannot attest to an API wallet's authority.
@@ -134,7 +148,7 @@ These reads confirm a guided procedure before and after the user performs it (`h
 2. `frontendOpenOrders` for protection (reduce-only triggers per position) and orphans.
 3. `metaAndAssetCtxs` for mark prices to compute liquidation distance.
 4. `userFunding` since start of day for funding paid.
-5. `portfolio` or the journal for start-of-day equity, to compute day PnL against the daily loss stop.
+5. Day PnL since 00:00 UTC from `portfolio` (command above), against the daily loss stop.
 
 Report per `desk-risk-limits` section 3.
 

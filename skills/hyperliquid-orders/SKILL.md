@@ -111,10 +111,10 @@ def new_cloid():
 ### Resting limit order (Gtc)
 
 ```python
-coin, is_buy, sz, px = "ETH", True, round_sz("ETH", 0.51), round_px("ETH", 3000)
+coin, is_buy, sz = "ETH", True, round_sz("ETH", 0.51)
+px = bounded_px(coin, "3000", 0, is_buy)           # rounds toward the safe side of the ticket price
 assert sz * px >= 10, "below 10 USD minimum order value"
-cloid = new_cloid()
-print("cloid", cloid.to_raw())                     # write this to the proposal file BEFORE sending
+cloid = new_cloid(); print("cloid", cloid.to_raw())   # write this to the proposal file BEFORE sending
 set_deadline(); res = exchange.order(coin, is_buy, sz, px, {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=cloid)
 print(res)
 ```
@@ -137,7 +137,7 @@ Rounding must tighten an approved bound: buy prices round down, sell prices roun
 ```python
 coin, sz = "ETH", round_sz("ETH", 0.51)
 bound_tp, bound_sl = 0.01, 0.05                                   # worst-acceptable price after trigger (desk defaults)
-entry, tp, sl = round_px(coin, 3000), round_px(coin, 3090), round_px(coin, 2900)
+entry, tp, sl = bounded_px(coin, "3000", 0, True), round_px(coin, 3090), round_px(coin, 2900)
 tp_px, sl_px = bounded_px(coin, tp, bound_tp, False), bounded_px(coin, sl, bound_sl, False)   # sells: p below trigger
 c_entry, c_tp, c_sl = new_cloid(), new_cloid(), new_cloid()
 print("cloids", c_entry.to_raw(), c_tp.to_raw(), c_sl.to_raw())
@@ -157,10 +157,10 @@ The children come back as `waitingForFill` while the entry rests; they are place
 ### Stop-loss on an existing position
 
 ```python
-coin, bound = "ETH", 0.05                        # 5% worst-acceptable bound for a stop-loss
+coin, bound, ticket_sz = "ETH", 0.05, "0.51"     # 5% bound; the ticket's size: the part no active stop covers, or all of it when replacing the old stop
 pos = next(p["position"] for p in info.user_state(ACCOUNT)["assetPositions"] if p["position"]["coin"] == coin)
 szi = Decimal(pos["szi"])                        # preserve the exchange's decimal size
-sz, is_buy_close = round_sz(coin, abs(szi)), szi < 0
+sz, is_buy_close = round_sz(coin, min(Decimal(ticket_sz), abs(szi))), szi < 0
 trigger = round_px(coin, 2900)
 worst = bounded_px(coin, trigger, bound, is_buy_close)
 cloid = new_cloid(); print("cloid", cloid.to_raw(), "trigger", trigger, "bound", worst)
@@ -170,7 +170,7 @@ set_deadline(); res = exchange.order(coin, is_buy_close, sz, worst,
 print(res)
 ```
 
-This is a standalone reduce-only trigger (`grouping="na"`, as in the official SDK example) with a fixed size: after a partial fill, an add or a reduce, place a new stop for the actual size and then cancel the old one. The alternative is the app's position-tied form: the same trigger with `sz=0` submitted via `bulk_orders([...], grouping="positionTpsl")`, which closes whatever the position is when it fires (`frontendOpenOrders` shows it as `sz: "0.0"`, `isPositionTpsl: true`). Rehearse the size-0 form on testnet before using it on mainnet.
+This is a standalone reduce-only trigger (`grouping="na"`, as in the official SDK example) with a fixed size: after an add or a partial close, place a new stop for the actual size and then cancel the old one. The alternative is the app's position-tied form: the same trigger with `sz=0` submitted via `bulk_orders([...], grouping="positionTpsl")`, which closes whatever the position is when it fires (`frontendOpenOrders` shows it as `sz: "0.0"`, `isPositionTpsl: true`). Rehearse the size-0 form on testnet before using it on mainnet.
 
 ### Cancel
 
@@ -190,7 +190,7 @@ Cancel-all-for-account does not exist as one action; list `open_orders(ACCOUNT)`
 # Modify = cancel the resting order and place the new one in one action (the SDK sends batchModify).
 # oid may be an int or a Cloid. The replacement gets a NEW oid; pass a fresh cloid and record it.
 cloid = new_cloid(); print("cloid", cloid.to_raw())
-set_deadline(); res = exchange.modify_order(oid, "ETH", True, round_sz("ETH", 0.51), round_px("ETH", 2995),
+set_deadline(); res = exchange.modify_order(oid, "ETH", True, round_sz("ETH", 0.51), bounded_px("ETH", "2995", 0, True),
                                             {"limit": {"tif": "Gtc"}}, reduce_only=False, cloid=cloid)
 print(res)   # statuses like an order response: resting / filled / error
 ```
@@ -320,7 +320,7 @@ A whole-batch rejection (empty batch, non-reduce-only TP/SL, price far from refe
 - Rounding a price with more than 5 significant figures (`3000.1` for ETH is fine; `3000.15` is six figures and rejected; integers such as `63200` are always fine).
 - Forgetting `reduce_only=True` on stops and take-profits; a non-reduce-only trigger can open a new position, and non-reduce-only TP/SL in a batch is rejected outright.
 - Setting a market trigger's `p` equal to its trigger: it may not fill after a gap. Put `p` beyond the trigger by the ticket's bound (desk default 5% for stops, 1% for take-profits).
-- TP/SL sizes are fixed once placed. After a partial fill, add or reduce, re-place protection for the actual size (place new, then cancel old).
+- TP/SL sizes are fixed once placed. After an add or a partial close, re-place protection for the actual size (place new, then cancel old). For a part-filled entry, add a stop for the filled part and leave the attached one alone (`desk-incident-response` playbook B).
 - An `Ioc` entry with `normalTpsl` children that fills only partially leaves the filled part **unprotected**: the children are never placed (they need a full fill, or a partial fill followed by a margin cancel). Place a standalone stop for the filled size at once.
 - Trigger direction: a `sl` for a long has a trigger **below** mark; a `tp` above. Reversed for shorts. Triggers fire on **mark** price, not last trade.
 - Trying to `modify` a stop or take-profit, or to modify a limit into a price that would execute: both are rejected. Place-then-cancel instead.

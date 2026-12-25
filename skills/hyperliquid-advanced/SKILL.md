@@ -148,7 +148,7 @@ def bounded_px_spot(reference, slippage, is_buy):
     bound = reference * (1 + slippage if is_buy else 1 - slippage)
     return round_px_spot(bound, rounding=ROUND_DOWN if is_buy else ROUND_UP)
 
-sz, px = round_sz_spot("120"), round_px_spot("0.1234")
+sz, px = round_sz_spot("120"), bounded_px_spot("0.1234", 0, True)   # True: a buy
 assert sz * px >= 10, "below the 10 quote-token minimum"
 sdk_sz, sdk_px = float(sz), float(px)
 assert Decimal(float_to_wire(sdk_sz)) == sz and Decimal(float_to_wire(sdk_px)) == px, "SDK changed the approved size or price"

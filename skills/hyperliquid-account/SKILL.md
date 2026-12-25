@@ -47,7 +47,7 @@ Read the account's abstraction mode first: `{"type":"userAbstraction","user":ADD
 
 **Unified account**, the mode Hyperliquid recommends for most users: work per collateral token (USDC for the main dex and `xyz`; `collateralToken` in that dex's `meta` for others).
 
-- Equity is that token's `total` in `spotClearinghouseState`, minus what the account has borrowed of it (`borrow.value` in `borrowLendUserState`). `total` already includes open PnL, so add nothing to it. `accountValue` can be a small fraction of it, and is near zero on a flat account.
+- Equity is that token's `total` in `spotClearinghouseState`, minus what the account has borrowed of it (`borrow.value` in `borrowLendUserState`). `total` already includes open PnL, so add nothing to it. In standard mode, take borrowed USDC off `accountValue` too if it was moved to the perp side. `accountValue` can be a small fraction of it, and is near zero on a flat account.
 - Free margin is the smaller of `total - hold` and `activeAssetData`'s `availableToTrade` for the side being opened.
 - Margin ratio is `crossMaintenanceMarginUsed` added up over every dex that uses the token, divided by `total` minus the `marginUsed` of its isolated positions.
 - With positions in several collateral tokens, size each trade on its own token's equity, check total open risk against the smallest of those equities, and report the highest ratio.

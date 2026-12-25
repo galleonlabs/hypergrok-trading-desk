@@ -155,8 +155,8 @@ CD_RE = re.compile(
     r"""(?:^|&&|\|\||[;\n({"'])\s*(?:cd|(?i:set-location|push-location))\s+("[^"\n]+"|'[^'\n]+'|~?[^\s;&|)"']+)"""
 )
 ASSIGN_RE = re.compile(r"""(?:^|[\s;&|(])(?:\$(?:env:)?)?([A-Za-z_]\w*)\s*=\s*("[^"\n]*"|'[^'\n]*'|[^\s;&|)"']+)""", re.IGNORECASE)
-# $NAME, ${NAME}, ${NAME:-default}, and PowerShell's $env:NAME and ${env:NAME}.
-VARIABLE_RE = re.compile(r"\$(?:env:)?([A-Za-z_]\w*)|\$\{(?:env:)?([A-Za-z_]\w*)(?::?-([^}$\n]*))?\}", re.IGNORECASE)
+# $NAME, ${NAME}, ${NAME:-default}, ${NAME:?message}, and PowerShell's $env:NAME and ${env:NAME}.
+VARIABLE_RE = re.compile(r"\$(?:env:)?([A-Za-z_]\w*)|\$\{(?:env:)?([A-Za-z_]\w*)(?::?(?:-([^}$\n]*)|\?[^}$\n]*))?\}", re.IGNORECASE)
 KEY_RE = re.compile(r"(?:0[xX])?[0-9a-fA-F]{41,}")
 # Writes a standing mandate may cover. Everything else in WRITE_METHODS asks.
 MANDATE_METHODS = {name.lower() for name in (
@@ -422,9 +422,12 @@ def fill_variables(command):
         found = assigned.get(name) or os.environ.get(name) or match.group(3)
         return match.group(0) if found is None else found.replace("\\", "/")
 
+    def fill(text):
+        return VARIABLE_RE.sub(value, VARIABLE_RE.sub(value, text))  # twice, for ${NAME:-$HOME/desk}
+
     for name, text in ASSIGN_RE.findall(command):
-        assigned[name] = VARIABLE_RE.sub(value, text.strip("\"'"))
-    return VARIABLE_RE.sub(value, command)
+        assigned[name] = fill(text.strip("\"'"))
+    return fill(command)
 
 
 def named_scripts(command, cwd):

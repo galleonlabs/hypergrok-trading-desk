@@ -79,7 +79,7 @@ Remember the shared computer: every Bot could read the key's environment; that i
 
 ### H. Daily loss stop hit
 
-Not an incident, but handled like one: Risk Manager posts it, `desk.md` gets `status: no-new-risk`, protective and exit tickets continue, new risk waits for the user's written reset, and every resting entry gets a cancel ticket at once (`desk-risk-limits` section 4). A standing mandate's own daily loss stop suspends the mandate for the rest of the UTC day instead: the Trade Reviewer journals `mandate suspended  mandate <written>  reason daily-loss-stop`, the user is alerted, and new sends need approval by id until 00:00 UTC.
+Not an incident, but handled like one: Risk Manager posts it, `desk.md` gets `status: no-new-risk`, protective and exit tickets continue, new risk waits for the user's written reset, and every resting or TWAP entry gets a cancel ticket at once (`desk-risk-limits` section 4). Under a mandate those cancels go out before the suspension is journaled (section 5 there). A standing mandate's own daily loss stop suspends the mandate for the rest of the UTC day instead: the Trade Reviewer journals `mandate suspended  mandate <written>  reason daily-loss-stop`, the user is alerted, and new sends need approval by id until 00:00 UTC.
 
 ### I. Under a standing mandate
 

@@ -215,7 +215,9 @@ class ExchangeWriteGateTest(unittest.TestCase):
                             'cd "$HYPERGROK_DESK_ROOT" && python3 tickets/send.py',
                             f'export DESK_FIXTURE="{desk}" && python3 "$DESK_FIXTURE/tickets/send.py"',
                             f"BASE_FIXTURE={desk}; DESK_FIXTURE=$BASE_FIXTURE/tickets; python3 $DESK_FIXTURE/send.py",
-                            f'python3 "${{DESK_FIXTURE:-{desk}}}/tickets/send.py"'):
+                            f'python3 "${{DESK_FIXTURE:-{desk}}}/tickets/send.py"',
+                            'python3 "${DESK_FIXTURE:-$HYPERGROK_DESK_ROOT/tickets}/send.py"',
+                            'cd "${HYPERGROK_DESK_ROOT:?set it first}" && python3 tickets/send.py'):
                 with self.subTest(command=command):
                     self.assertAsks(bash(command))
             for command in ('python "$env:HYPERGROK_DESK_ROOT/tickets/send.py"', 'python "${env:HYPERGROK_DESK_ROOT}\\tickets\\send.py"',
@@ -276,7 +278,7 @@ class ExchangeWriteGateTest(unittest.TestCase):
 
     def test_one_long_token_is_read_well_inside_the_hook_timeout(self):
         started = time.monotonic()
-        for token in ("ab" * 50_000, "${A:-" * 50_000, "A=" * 50_000):
+        for token in ("ab" * 50_000, "${A:-" * 50_000, "${A:?" * 50_000, "A=" * 50_000):
             self.assertIsNone(gate.decide(bash(f"printf {token} | wc -c")))
         self.assertLess(time.monotonic() - started, 3)
 

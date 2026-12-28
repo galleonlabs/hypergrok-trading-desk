@@ -10,6 +10,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 
+from check_manifests import CLONE_BRANCH_RE, CLONE_RE, REPOSITORY
 from cli_contract import (
     ReadOnlyParser,
     add_network_arguments,
@@ -179,8 +180,12 @@ def check_repository(root: str) -> list[Check]:
         if expected_tag is None:
             checks.append(Check("FAIL", "setup pin", "no manifest version to check the pin against"))
         else:
-            pinned = f"--branch {expected_tag}" in setup
-            checks.append(result(pinned, "setup pin", expected_tag, f"SETUP.md does not pin {expected_tag}; this checkout is a half-updated release"))
+            # Match the clone command itself. A tag prefix or a mention in prose cannot pin it.
+            clones = [command for command in CLONE_RE.findall(setup)
+                      if {REPOSITORY, REPOSITORY + ".git"}.intersection(command.split())]
+            pinned = bool(clones) and all(CLONE_BRANCH_RE.findall(command) == [expected_tag] for command in clones)
+            checks.append(result(pinned, "setup pin", expected_tag,
+                                 f"SETUP.md must clone HyperGrok with exactly --branch {expected_tag}"))
     except OSError as exc:
         checks.append(Check("FAIL", "setup pin", f"cannot read SETUP.md: {exc}"))
 

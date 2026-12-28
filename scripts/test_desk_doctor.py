@@ -64,9 +64,9 @@ class DeskDoctorTest(unittest.TestCase):
     def make_repo(self, root):
         """A checkout that publishes an inventory and then satisfies it."""
         with open(os.path.join(root, "plugin.json"), "w", encoding="utf-8") as handle:
-            json.dump({"version": "1.3.0"}, handle)
+            json.dump({"version": "1.3.1"}, handle)
         with open(os.path.join(root, "SETUP.md"), "w", encoding="utf-8") as handle:
-            handle.write("git clone --branch v1.3.0 repo\n")
+            handle.write("git clone --branch v1.3.1 https://github.com/galleonlabs/hypergrok-trading-desk.git\n")
             handle.writelines(f"| `agents/{name}.md` | role |\n" for name in self.AGENTS)
         os.makedirs(os.path.join(root, "skills"))
         with open(os.path.join(root, "skills", "README.md"), "w", encoding="utf-8") as handle:
@@ -203,6 +203,26 @@ class DeskDoctorTest(unittest.TestCase):
                 json.dump({"version": "1.4.0"}, handle)
             checks = desk_doctor.check_repository(root)
             self.assertTrue(any(check.status == "FAIL" and check.name == "setup pin" for check in checks), checks)
+
+    def test_offline_doctor_checks_the_exact_clone_tag(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.make_repo(root)
+            path = os.path.join(root, "SETUP.md")
+            with open(path, encoding="utf-8") as handle:
+                setup = handle.read()
+            for option, expected in (("--branch v1.3.11", 1), ("--branch v1.3.1-rc1", 1),
+                                     ("--branch v1.3.1 --branch main", 1), ("", 1),
+                                     ("--branch=v1.3.1", 0)):
+                with self.subTest(option=option):
+                    with open(path, "w", encoding="utf-8") as handle:
+                        handle.write(setup.replace("--branch v1.3.1", option))
+                        handle.write("The exact option is `--branch v1.3.1`.\n")
+                    with redirect_stdout(io.StringIO()) as output:
+                        code = desk_doctor.main(["--json", "--offline", "--repo-root", root])
+                    self.assertEqual(code, expected)
+                    checks = json.loads(output.getvalue())["checks"]
+                    self.assertEqual([c["name"] for c in checks if c["status"] == "FAIL"],
+                                     ["setup pin"] if expected else [])
 
     def test_result_line_does_not_count_a_skip_as_passed(self):
         checks = [desk_doctor.Check("PASS", "release", "ok"), desk_doctor.Check("WARN", "risk limits", "not written"),

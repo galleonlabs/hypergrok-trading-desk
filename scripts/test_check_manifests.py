@@ -179,6 +179,17 @@ def documented_clone_is_unpinned(root):
     return "SETUP.md", "is not pinned"
 
 
+def documented_clone_has_competing_branches(root):
+    pin = current_pin(root)
+    replace(root, "SETUP.md", f"--branch {pin}", f"--branch {pin} -b main")
+    return "SETUP.md", "is not pinned"
+
+
+def documented_clone_is_commented_out(root):
+    replace(root, "SETUP.md", "git clone --depth", "# git clone --depth")
+    return "SETUP.md", "missing 'git clone'"
+
+
 def stale_tag_in_runbook_prose(root):
     """The pin was bumped; the sentence explaining it still names the old tag."""
     replace(root, "SETUP.md", "That pin is a release tag", "`v0.9.0` is a release tag")
@@ -347,6 +358,8 @@ FIXTURES = [
     documented_pin_lags_the_release,
     documented_pin_is_a_moving_branch,
     documented_clone_is_unpinned,
+    documented_clone_has_competing_branches,
+    documented_clone_is_commented_out,
     stale_tag_in_runbook_prose,
     stale_tag_in_documented_url,
 ]

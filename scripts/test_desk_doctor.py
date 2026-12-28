@@ -210,12 +210,29 @@ class DeskDoctorTest(unittest.TestCase):
             path = os.path.join(root, "SETUP.md")
             with open(path, encoding="utf-8") as handle:
                 setup = handle.read()
-            for option, expected in (("--branch v1.3.11", 1), ("--branch v1.3.1-rc1", 1),
-                                     ("--branch v1.3.1 --branch main", 1), ("", 1),
-                                     ("--branch=v1.3.1", 0)):
-                with self.subTest(option=option):
+            repo = "https://github.com/galleonlabs/hypergrok-trading-desk.git"
+            for command, expected in (
+                (f"git clone --branch v1.3.11 {repo}", 1),
+                (f"git clone --branch v1.3.1-rc1 {repo}", 1),
+                (f"git clone --branch v1.3.1 --branch main {repo}", 1),
+                (f"git clone {repo}", 1),
+                (f"git clone {repo} # --branch v1.3.1", 1),
+                (f"# git clone --branch v1.3.1 {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo}#other", 1),
+                (f"git clone --branch v1.3.1 -b main {repo}", 1),
+                (f"git clone -bmain --branch v1.3.1 {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo} -b main", 1),
+                (f"git clone --branch v1.3.1 {repo} && git clone {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo};git clone {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo}\ngit clone {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo} 'unfinished", 1),
+                (f"git clone --branch=v1.3.1 {repo}", 0),
+                (f"git clone --depth=1 -bv1.3.1 {repo}", 0),
+                (f"git clone --depth 1 -b 'v1.3.1' {repo} hypergrok # --branch main", 0),
+            ):
+                with self.subTest(command=command):
                     with open(path, "w", encoding="utf-8") as handle:
-                        handle.write(setup.replace("--branch v1.3.1", option))
+                        handle.write(setup.replace(f"git clone --branch v1.3.1 {repo}", command))
                         handle.write("The exact option is `--branch v1.3.1`.\n")
                     with redirect_stdout(io.StringIO()) as output:
                         code = desk_doctor.main(["--json", "--offline", "--repo-root", root])

@@ -12,6 +12,7 @@ Usage: python3 scripts/check_manifests.py [repo-root]
 import json
 import os
 import re
+import shlex
 import sys
 
 CANONICAL_NAME = "hypergrok"
@@ -65,8 +66,7 @@ SKILLS_ADD_RE = re.compile(
 )
 # `SETUP.md` section 1 clones a pinned tag, so a `git clone` of this repository
 # in the docs must name the tag of the version the manifests declare.
-CLONE_RE = re.compile(r"git clone[^\n]*")
-CLONE_BRANCH_RE = re.compile(r"--branch(?:=|\s+)([^\s`]+)")
+CLONE_RE = re.compile(r"\bgit[ \t]+clone\b")
 # Any other way the docs name a release tag: a `blob`/`tree`/`raw` URL into this
 # repository, or prose that quotes the tag the reader is told to install.
 VERSION_TAG_RE = re.compile(r"\bv\d+\.\d+\.\d+\b")
@@ -251,6 +251,45 @@ def check_skills_pack_target(rel, kind, target, shorthand, skill_names, errors):
         )
 
 
+def clone_branch(line):
+    """Accept one simple clone command in the forms used by the install guides."""
+    command, comment, _ = line.partition("#")
+    if comment and not command[-1:].isspace():
+        return None  # A hash inside a word is not a shell comment.
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        return None
+    if tokens[:2] != ["git", "clone"]:
+        return None
+    args = tokens[2:]
+    branch = None
+    while args and args[0].startswith("-"):
+        option = args.pop(0)
+        if option.startswith("-b") and option != "-b":
+            option, value = "-b", option[2:]
+        elif option in ("--branch", "-b", "--depth") and args:
+            value = args.pop(0)
+        else:
+            option, _, value = option.partition("=")
+        if option == "--depth" and re.fullmatch(r"[1-9][0-9]*", value):
+            continue
+        if option not in ("--branch", "-b") or not value or branch is not None:
+            return None
+        branch = value
+    if not args or args[0] not in (REPOSITORY, REPOSITORY + ".git"):
+        return None
+    # A destination is the only allowed suffix. Reject compound commands and late options.
+    if len(args) > 2 or (len(args) == 2 and not re.fullmatch(r"(?!-)[\w./~-]+", args[1])):
+        return None
+    return branch
+
+
+def documented_clone_branches(text):
+    return [clone_branch(line) for line in text.splitlines()
+            if REPOSITORY in line and CLONE_RE.search(line) and not line.lstrip().startswith("#")]
+
+
 def check_documented_pin(root, version, errors):
     """An instruction file may only name the release it ships in.
 
@@ -291,18 +330,18 @@ def check_documented_pin(root, version, errors):
                 errors.append(
                     f"{rel}: 'grok plugin install {target}' must use '{expected_target}'"
                 )
-        for command in CLONE_RE.findall(text):
-            if REPOSITORY not in command:
-                continue  # cloning something else, or prose about `git clone`
-            found = CLONE_BRANCH_RE.search(command)
+        branches = documented_clone_branches(text)
+        if rel == "SETUP.md" and not branches:
+            errors.append(f"{rel}: missing 'git clone' of this repository with --branch {expected}")
+        for found in branches:
             if not found:
                 errors.append(
                     f"{rel}: 'git clone' of this repository is not pinned; "
                     f"it needs --branch {expected}"
                 )
-            elif found.group(1) != expected:
+            elif found != expected:
                 errors.append(
-                    f"{rel}: 'git clone --branch {found.group(1)}' does not pin "
+                    f"{rel}: 'git clone --branch {found}' does not pin "
                     f"the version the manifests declare (expected {expected})"
                 )
 

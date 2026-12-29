@@ -213,6 +213,12 @@ def branch_in_checkout(root):
     return "SETUP.md", "refs/heads/main"
 
 
+def metadata_instead_of_release_in_bootstrap(root):
+    guide = "skills/hypergrok-bootstrap/SKILL.md"
+    replace(root, guide, f"git rev-parse 'refs/tags/{current_pin(root)}^{{commit}}'", "git rev-parse --show-toplevel")
+    return guide, "checkout must compare HEAD with the release"
+
+
 def wrong_tag_in_agent_comparison(root):
     replace(root, "SETUP.md", f"refs/tags/{current_pin(root)} -- agents/", "refs/tags/main -- agents/")
     return "SETUP.md", "names release tag main"
@@ -398,6 +404,7 @@ FIXTURES = [
     prerelease_in_checkout_comparison,
     short_prerelease_in_checkout,
     branch_in_checkout,
+    metadata_instead_of_release_in_bootstrap,
     wrong_tag_in_agent_comparison,
     prerelease_bootstrap_link,
     moving_setup_link,

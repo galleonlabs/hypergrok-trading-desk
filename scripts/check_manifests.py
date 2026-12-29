@@ -73,6 +73,9 @@ RELEASE_TAG_RE = re.compile(r"\bv\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b")
 NAMED_TAG_RE = re.compile(r"""(?<![\w/])refs/tags/([\w-][^\s`'"^:]*)""")
 SETUP_GUIDES = ("SETUP.md", "skills/hypergrok-bootstrap/SKILL.md")
 GIT_COMMAND_RE = re.compile(r"(?:^|`|&&|;)[ \t]*git[ \t]+([^`\n;&|]+)", re.MULTILINE)
+REPOSITORY_QUERIES = ("--show-toplevel", "--git-dir", "--is-inside-work-tree")
+CHECKOUT_EQUALITY_RE = re.compile(r"`\s*(?:must\s+)?(?:equals?|matches?|==?)\s*", re.IGNORECASE)
+INVALID_COMPARISON = "<checkout must compare HEAD with the release>"
 # Target the installation links. Artwork and historical reviews also use commit URLs.
 SETUP_LINK_RE = re.compile(
     rf"(?:{re.escape(REPOSITORY)}/(?:blob|raw|tree)"
@@ -311,8 +314,12 @@ def git_revision(command_line):
     if not args or args[0] not in ("rev-parse", "diff", "show"):
         return None
     command = args.pop(0)
-    if command == "rev-parse" and len(args) == 1 and args[0].startswith("--show-"):
-        return None
+    if command == "rev-parse":
+        if len(args) == 1 and args[0] in REPOSITORY_QUERIES:
+            return command, None
+        for arg in args:
+            if arg.startswith("-") and arg not in ("--verify", "--quiet", "-q", "--end-of-options"):
+                return command, "<unsupported git rev-parse option>"
     if command == "diff" and not any(arg.removeprefix("./").partition("/")[0] == "agents" for arg in args):
         return None
     if command == "show" and not any(":agents/" in arg for arg in args):
@@ -329,18 +336,29 @@ def setup_revisions(text):
     """A checkout comparison needs both HEAD and a release. HEAD alone is a readback."""
     for paragraph in re.split(r"\n[ \t]*\n", text):
         checkout = []
-        for line in GIT_COMMAND_RE.findall(paragraph):
-            parsed = git_revision(line)
+        previous = None
+        for match in GIT_COMMAND_RE.finditer(paragraph):
+            parsed = git_revision(match.group(1))
             if parsed is None:
                 continue
             command, ref = parsed
             if command == "rev-parse":
+                # Metadata queries can accompany a comparison, never supply either operand.
+                if previous:
+                    end, other = previous
+                    pair = other, ref
+                    compares = CHECKOUT_EQUALITY_RE.fullmatch(paragraph[end:match.start()])
+                    if compares and (None in pair or pair.count("HEAD") != 1):
+                        yield INVALID_COMPARISON
+                previous = match.end(), ref
+                if ref is None:
+                    continue
                 checkout.append(ref)
                 if ref == "HEAD":
                     continue
             yield ref
         if len(checkout) > 1 and ("HEAD" not in checkout or len(set(checkout)) == 1):
-            yield "<checkout must compare HEAD with the release>"
+            yield INVALID_COMPARISON
 
 
 def mismatched_release_tags(text, expected, rel="SETUP.md"):

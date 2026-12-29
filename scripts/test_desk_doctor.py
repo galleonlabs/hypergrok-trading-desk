@@ -245,6 +245,14 @@ class DeskDoctorTest(unittest.TestCase):
                 (clone + f"\n{links}/blob/main/SETUP.md", 1),
                 (clone + f"\n{links}/raw/refs/tags/v1.3.1/SETUP.md", 0),
                 (clone + "\ngit rev-parse --show-toplevel", 0),
+                (clone + "\ngit rev-parse --git-dir", 0),
+                (clone + "\ngit -C 'local checkout' rev-parse --is-inside-work-tree", 0),
+                (clone + "\ngit rev-parse --git-dir && git rev-parse HEAD", 0),
+                (clone + "\ngit rev-parse --show-unknown", 1),
+                (clone + "\ngit rev-parse --git-dir HEAD", 1),
+                (clone + "\ngit rev-parse --is-inside-work-tree v1.3.1", 1),
+                (clone + "\ngit rev-parse --git-dir=main v1.3.1", 1),
+                (clone + "\ngit rev-parse --git-dir && git rev-parse refs/heads/main", 1),
                 (clone + "\ngit -C 'local checkout' rev-parse --verify 'v1.3.1^{commit}'", 0),
                 (clone + "\ngit rev-parse HEAD\ngit rev-parse --verify 'v1.3.1^{commit}'", 0),
                 (clone + "\ngit diff --exit-code v1.3.1 -- agents/\ngit show 'v1.3.1:agents/lead.md'", 0),
@@ -277,12 +285,17 @@ class DeskDoctorTest(unittest.TestCase):
                 ("HEAD", "HEAD", "FAIL"),
                 (tag, tag, "FAIL"),
                 ("HEAD", "--verify", "FAIL"),
+                ("HEAD", "--git-dir", "FAIL"),
+                ("--is-inside-work-tree", tag, "FAIL"),
+                ("HEAD", "--show-toplevel", "FAIL"),
+                ("HEAD", "refs/heads/main", "FAIL"),
             ):
-                with self.subTest(left=left, right=right):
-                    with open(path, "w", encoding="utf-8") as handle:
-                        handle.write(setup + f"\n`git rev-parse {left}` must equal `git rev-parse {right}`.\n")
-                    check = self.named(desk_doctor.check_repository(root), "setup pin")
-                    self.assertEqual(check.status, expected, check)
+                for prefix in ("", "Check `git rev-parse --is-inside-work-tree`. ", f"Read `git rev-parse {tag}`. "):
+                    with self.subTest(left=left, right=right, prefix=prefix):
+                        with open(path, "w", encoding="utf-8") as handle:
+                            handle.write(setup + f"\n{prefix}`git rev-parse {left}` must equal `git rev-parse {right}`.\n")
+                        check = self.named(desk_doctor.check_repository(root), "setup pin")
+                        self.assertEqual(check.status, expected, check)
 
     def test_result_line_does_not_count_a_skip_as_passed(self):
         checks = [desk_doctor.Check("PASS", "release", "ok"), desk_doctor.Check("WARN", "risk limits", "not written"),

@@ -67,9 +67,18 @@ SKILLS_ADD_RE = re.compile(
 # `SETUP.md` section 1 clones a pinned tag, so a `git clone` of this repository
 # in the docs must name the tag of the version the manifests declare.
 CLONE_RE = re.compile(r"\bgit[ \t]+clone\b")
-# Read the entire Git tag before a revision suffix (^{commit} or :path).
-# A version alone would miss refs/tags/main or accept a prerelease suffix.
-RELEASE_TAG_RE = re.compile(r"""\brefs/tags/([^\s`'"^:]+)|\b(v\d+\.\d+\.\d+)\b""")
+# A tag in prose cannot stand in for the revision an instruction actually uses.
+RELEASE_TAG_RE = re.compile(r"\bv\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b")
+# An explicit Git tag in prose, excluding URL paths and the refs/tags/... example.
+NAMED_TAG_RE = re.compile(r"""(?<![\w/])refs/tags/([\w-][^\s`'"^:]*)""")
+SETUP_GUIDES = ("SETUP.md", "skills/hypergrok-bootstrap/SKILL.md")
+GIT_COMMAND_RE = re.compile(r"(?:^|`|&&|;)[ \t]*git[ \t]+([^`\n;&|]+)", re.MULTILINE)
+# Target the installation links. Artwork and historical reviews also use commit URLs.
+SETUP_LINK_RE = re.compile(
+    rf"(?:{re.escape(REPOSITORY)}/(?:blob|raw|tree)"
+    rf"|{re.escape(REPOSITORY.replace('github.com', 'raw.githubusercontent.com'))})/"
+    r"""([^\s`'"?#)]+?)/(?:SETUP\.md\b|skills/hypergrok-bootstrap\b)""", re.IGNORECASE,
+)
 # `CHANGELOG.md` records every past release and `CONTRIBUTING.md` documents the
 # release procedure against historical tags; both name old versions by design.
 RELEASE_HISTORY_DOCS = ("CHANGELOG.md", "CONTRIBUTING.md")
@@ -290,11 +299,58 @@ def documented_clone_branches(text):
             if REPOSITORY in line and CLONE_RE.search(line) and not line.lstrip().startswith("#")]
 
 
-def mismatched_release_tags(text, expected):
+def git_revision(command_line):
+    """Read one checkout or agent comparison operand without running Git."""
+    try:
+        args = shlex.split(command_line, comments=True)
+    except ValueError:
+        return "", "<unreadable Git command>"
+    while args and args[0].startswith("-"):
+        if args.pop(0) in ("-C", "-c", "--git-dir", "--work-tree") and args:
+            args.pop(0)
+    if not args or args[0] not in ("rev-parse", "diff", "show"):
+        return None
+    command = args.pop(0)
+    if command == "rev-parse" and len(args) == 1 and args[0].startswith("--show-"):
+        return None
+    if command == "diff" and not any(arg.removeprefix("./").partition("/")[0] == "agents" for arg in args):
+        return None
+    if command == "show" and not any(":agents/" in arg for arg in args):
+        return None
+    operands = args[:args.index("--")] if "--" in args else args
+    names = [arg for arg in operands if not arg.startswith("-")]
+    if len(names) != 1:
+        return command, "<missing or ambiguous Git revision>"
+    ref = names[0].partition(":")[0] if command == "show" else names[0]
+    return command, ref.removesuffix("^{commit}").removesuffix("^{}")
+
+
+def setup_revisions(text):
+    """A checkout comparison needs both HEAD and a release. HEAD alone is a readback."""
+    for paragraph in re.split(r"\n[ \t]*\n", text):
+        checkout = []
+        for line in GIT_COMMAND_RE.findall(paragraph):
+            parsed = git_revision(line)
+            if parsed is None:
+                continue
+            command, ref = parsed
+            if command == "rev-parse":
+                checkout.append(ref)
+                if ref == "HEAD":
+                    continue
+            yield ref
+        if len(checkout) > 1 and ("HEAD" not in checkout or len(set(checkout)) == 1):
+            yield "<checkout must compare HEAD with the release>"
+
+
+def mismatched_release_tags(text, expected, rel="SETUP.md"):
     """Check Git comparisons, links and prose against the same release."""
-    # Ignore the warning quoted in SETUP.md, but never a placeholder in a command.
-    text = text.replace("warning: refs/tags/... is not a commit!", "")
-    tags = {ref or version for ref, version in RELEASE_TAG_RE.findall(text)}
+    refs = SETUP_LINK_RE.findall(text)
+    if rel in SETUP_GUIDES:
+        refs.extend(setup_revisions(text))
+    tags = set(RELEASE_TAG_RE.findall(text))
+    tags.update(tag.rstrip(".,;)") for tag in NAMED_TAG_RE.findall(text))
+    tags.update(ref.removeprefix("refs/tags/") for ref in refs)
     return sorted(tags - {expected})
 
 
@@ -323,7 +379,7 @@ def check_documented_pin(root, version, errors):
             continue  # historical records, pinned to the releases they describe
         with open(os.path.join(root, rel), encoding="utf-8") as fh:
             text = fh.read()
-        for tag in mismatched_release_tags(text, expected):
+        for tag in mismatched_release_tags(text, expected, rel):
             errors.append(
                 f"{rel}: names release tag {tag}, but the manifests declare "
                 f"{expected}; an instruction file may only name the release "

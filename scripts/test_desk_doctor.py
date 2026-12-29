@@ -212,6 +212,7 @@ class DeskDoctorTest(unittest.TestCase):
                 setup = handle.read()
             repo = "https://github.com/galleonlabs/hypergrok-trading-desk.git"
             clone = f"git clone --branch v1.3.1 {repo}"
+            links = repo.removesuffix(".git")
             for command, expected in (
                 (f"git clone --branch v1.3.11 {repo}", 1),
                 (f"git clone --branch v1.3.1-rc1 {repo}", 1),
@@ -229,10 +230,24 @@ class DeskDoctorTest(unittest.TestCase):
                 (f"git clone --branch v1.3.1 {repo} 'unfinished", 1),
                 (clone + "\ngit rev-parse 'refs/tags/v1.3.0^{commit}'", 1),
                 (clone + "\ngit rev-parse 'refs/tags/v1.3.1-rc1^{commit}'", 1),
+                (clone + "\ngit rev-parse 'v1.3.1-rc1^{commit}'", 1),
+                (clone + "\ngit rev-parse --verify 'refs/heads/main^{commit}'", 1),
+                (clone + "\ngit -C /workspace/hypergrok rev-parse 'refs/heads/main^{commit}'", 1),
+                (clone + "\ngit rev-parse 'v1.3.1~1^{commit}'", 1),
+                (clone + "\ngit diff --exit-code main -- agents/", 1),
+                (clone + "\ngit diff --quiet refs/heads/main -- ./agents/lead.md", 1),
+                (clone + "\ngit show 'HEAD:agents/lead.md'", 1),
                 (clone + "\ngit diff --exit-code refs/tags/main -- agents/", 1),
                 (clone + "\ngit diff --exit-code refs/tags/... -- agents/", 1),
                 (clone + "\ngit show 'refs/tags/v1.3.0:agents/lead.md'", 1),
                 (clone + "\nThe reviewed release is `v1.3.0`.", 1),
+                (clone + "\nThe reviewed release is `refs/tags/main`.", 1),
+                (clone + f"\n{links}/blob/main/SETUP.md", 1),
+                (clone + f"\n{links}/raw/refs/tags/v1.3.1/SETUP.md", 0),
+                (clone + "\ngit rev-parse --show-toplevel", 0),
+                (clone + "\ngit -C 'local checkout' rev-parse --verify 'v1.3.1^{commit}'", 0),
+                (clone + "\ngit rev-parse HEAD\ngit rev-parse --verify 'v1.3.1^{commit}'", 0),
+                (clone + "\ngit diff --exit-code v1.3.1 -- agents/\ngit show 'v1.3.1:agents/lead.md'", 0),
                 (clone + "\ngit rev-parse 'refs/tags/v1.3.1^{commit}'\ngit show 'refs/tags/v1.3.1:agents/lead.md'", 0),
                 (f"git clone --branch=v1.3.1 {repo}", 0),
                 (f"git clone --depth=1 -bv1.3.1 {repo}", 0),
@@ -248,6 +263,26 @@ class DeskDoctorTest(unittest.TestCase):
                     checks = json.loads(output.getvalue())["checks"]
                     self.assertEqual([c["name"] for c in checks if c["status"] == "FAIL"],
                                      ["setup pin"] if expected else [])
+
+    def test_existing_checkout_compares_head_to_the_release(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.make_repo(root)
+            path = os.path.join(root, "SETUP.md")
+            with open(path, encoding="utf-8") as handle:
+                setup = handle.read()
+            tag = "'refs/tags/v1.3.1^{commit}'"
+            for left, right, expected in (
+                ("HEAD", tag, "PASS"),
+                ("--verify 'HEAD^{commit}'", tag, "PASS"),
+                ("HEAD", "HEAD", "FAIL"),
+                (tag, tag, "FAIL"),
+                ("HEAD", "--verify", "FAIL"),
+            ):
+                with self.subTest(left=left, right=right):
+                    with open(path, "w", encoding="utf-8") as handle:
+                        handle.write(setup + f"\n`git rev-parse {left}` must equal `git rev-parse {right}`.\n")
+                    check = self.named(desk_doctor.check_repository(root), "setup pin")
+                    self.assertEqual(check.status, expected, check)
 
     def test_result_line_does_not_count_a_skip_as_passed(self):
         checks = [desk_doctor.Check("PASS", "release", "ok"), desk_doctor.Check("WARN", "risk limits", "not written"),

@@ -202,6 +202,17 @@ def prerelease_in_checkout_comparison(root):
     return "SETUP.md", f"names release tag {pin}-rc1"
 
 
+def short_prerelease_in_checkout(root):
+    pin = current_pin(root)
+    replace(root, "SETUP.md", f"refs/tags/{pin}^{{commit}}", f"{pin}-rc1^{{commit}}")
+    return "SETUP.md", f"{pin}-rc1"
+
+
+def branch_in_checkout(root):
+    replace(root, "SETUP.md", f"refs/tags/{current_pin(root)}^{{commit}}", "refs/heads/main^{commit}")
+    return "SETUP.md", "refs/heads/main"
+
+
 def wrong_tag_in_agent_comparison(root):
     replace(root, "SETUP.md", f"refs/tags/{current_pin(root)} -- agents/", "refs/tags/main -- agents/")
     return "SETUP.md", "names release tag main"
@@ -211,6 +222,18 @@ def stale_tag_in_documented_url(root):
     """The manual fallback still links the previous release's instructions."""
     replace(root, "README.md", f"blob/{current_pin(root)}/SETUP.md", "blob/v0.9.0/SETUP.md")
     return "README.md", "names release tag v0.9.0"
+
+
+def prerelease_bootstrap_link(root):
+    pin = current_pin(root)
+    path = "skills/hypergrok-bootstrap/SKILL.md"
+    replace(root, "README.md", f"blob/{pin}/{path}", f"blob/{pin}-rc1/{path}")
+    return "README.md", f"{pin}-rc1"
+
+
+def moving_setup_link(root):
+    replace(root, "README.md", f"blob/{current_pin(root)}/SETUP.md", "blob/main/SETUP.md")
+    return "README.md", "main"
 
 
 def grok_marketplace_root_source(root):
@@ -373,7 +396,11 @@ FIXTURES = [
     documented_clone_is_commented_out,
     stale_tag_in_runbook_prose,
     prerelease_in_checkout_comparison,
+    short_prerelease_in_checkout,
+    branch_in_checkout,
     wrong_tag_in_agent_comparison,
+    prerelease_bootstrap_link,
+    moving_setup_link,
     stale_tag_in_documented_url,
 ]
 

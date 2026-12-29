@@ -67,9 +67,9 @@ SKILLS_ADD_RE = re.compile(
 # `SETUP.md` section 1 clones a pinned tag, so a `git clone` of this repository
 # in the docs must name the tag of the version the manifests declare.
 CLONE_RE = re.compile(r"\bgit[ \t]+clone\b")
-# Any other way the docs name a release tag: a `blob`/`tree`/`raw` URL into this
-# repository, or prose that quotes the tag the reader is told to install.
-VERSION_TAG_RE = re.compile(r"\bv\d+\.\d+\.\d+\b")
+# Read the entire Git tag before a revision suffix (^{commit} or :path).
+# A version alone would miss refs/tags/main or accept a prerelease suffix.
+RELEASE_TAG_RE = re.compile(r"""\brefs/tags/([^\s`'"^:]+)|\b(v\d+\.\d+\.\d+)\b""")
 # `CHANGELOG.md` records every past release and `CONTRIBUTING.md` documents the
 # release procedure against historical tags; both name old versions by design.
 RELEASE_HISTORY_DOCS = ("CHANGELOG.md", "CONTRIBUTING.md")
@@ -290,6 +290,14 @@ def documented_clone_branches(text):
             if REPOSITORY in line and CLONE_RE.search(line) and not line.lstrip().startswith("#")]
 
 
+def mismatched_release_tags(text, expected):
+    """Check Git comparisons, links and prose against the same release."""
+    # Ignore the warning quoted in SETUP.md, but never a placeholder in a command.
+    text = text.replace("warning: refs/tags/... is not a commit!", "")
+    tags = {ref or version for ref, version in RELEASE_TAG_RE.findall(text)}
+    return sorted(tags - {expected})
+
+
 def check_documented_pin(root, version, errors):
     """An instruction file may only name the release it ships in.
 
@@ -315,13 +323,12 @@ def check_documented_pin(root, version, errors):
             continue  # historical records, pinned to the releases they describe
         with open(os.path.join(root, rel), encoding="utf-8") as fh:
             text = fh.read()
-        for tag in sorted(set(VERSION_TAG_RE.findall(text))):
-            if tag != expected:
-                errors.append(
-                    f"{rel}: names release tag {tag}, but the manifests declare "
-                    f"{expected}; an instruction file may only name the release "
-                    "it ships in"
-                )
+        for tag in mismatched_release_tags(text, expected):
+            errors.append(
+                f"{rel}: names release tag {tag}, but the manifests declare "
+                f"{expected}; an instruction file may only name the release "
+                "it ships in"
+            )
         for target in GROK_INSTALL_RE.findall(text):
             if target == CANONICAL_NAME:
                 continue  # marketplace install uses the validated index ref

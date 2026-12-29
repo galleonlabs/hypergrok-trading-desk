@@ -204,13 +204,14 @@ class DeskDoctorTest(unittest.TestCase):
             checks = desk_doctor.check_repository(root)
             self.assertTrue(any(check.status == "FAIL" and check.name == "setup pin" for check in checks), checks)
 
-    def test_offline_doctor_checks_the_exact_clone_tag(self):
+    def test_offline_doctor_checks_the_clone_and_other_setup_tags(self):
         with tempfile.TemporaryDirectory() as root:
             self.make_repo(root)
             path = os.path.join(root, "SETUP.md")
             with open(path, encoding="utf-8") as handle:
                 setup = handle.read()
             repo = "https://github.com/galleonlabs/hypergrok-trading-desk.git"
+            clone = f"git clone --branch v1.3.1 {repo}"
             for command, expected in (
                 (f"git clone --branch v1.3.11 {repo}", 1),
                 (f"git clone --branch v1.3.1-rc1 {repo}", 1),
@@ -226,13 +227,20 @@ class DeskDoctorTest(unittest.TestCase):
                 (f"git clone --branch v1.3.1 {repo};git clone {repo}", 1),
                 (f"git clone --branch v1.3.1 {repo}\ngit clone {repo}", 1),
                 (f"git clone --branch v1.3.1 {repo} 'unfinished", 1),
+                (clone + "\ngit rev-parse 'refs/tags/v1.3.0^{commit}'", 1),
+                (clone + "\ngit rev-parse 'refs/tags/v1.3.1-rc1^{commit}'", 1),
+                (clone + "\ngit diff --exit-code refs/tags/main -- agents/", 1),
+                (clone + "\ngit diff --exit-code refs/tags/... -- agents/", 1),
+                (clone + "\ngit show 'refs/tags/v1.3.0:agents/lead.md'", 1),
+                (clone + "\nThe reviewed release is `v1.3.0`.", 1),
+                (clone + "\ngit rev-parse 'refs/tags/v1.3.1^{commit}'\ngit show 'refs/tags/v1.3.1:agents/lead.md'", 0),
                 (f"git clone --branch=v1.3.1 {repo}", 0),
                 (f"git clone --depth=1 -bv1.3.1 {repo}", 0),
                 (f"git clone --depth 1 -b 'v1.3.1' {repo} hypergrok # --branch main", 0),
             ):
                 with self.subTest(command=command):
                     with open(path, "w", encoding="utf-8") as handle:
-                        handle.write(setup.replace(f"git clone --branch v1.3.1 {repo}", command))
+                        handle.write(setup.replace(clone, command))
                         handle.write("The exact option is `--branch v1.3.1`.\n")
                     with redirect_stdout(io.StringIO()) as output:
                         code = desk_doctor.main(["--json", "--offline", "--repo-root", root])

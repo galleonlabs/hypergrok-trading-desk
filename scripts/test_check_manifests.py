@@ -196,6 +196,17 @@ def stale_tag_in_runbook_prose(root):
     return "SETUP.md", "names release tag v0.9.0"
 
 
+def prerelease_in_checkout_comparison(root):
+    pin = current_pin(root)
+    replace(root, "SETUP.md", f"refs/tags/{pin}^{{commit}}", f"refs/tags/{pin}-rc1^{{commit}}")
+    return "SETUP.md", f"names release tag {pin}-rc1"
+
+
+def wrong_tag_in_agent_comparison(root):
+    replace(root, "SETUP.md", f"refs/tags/{current_pin(root)} -- agents/", "refs/tags/main -- agents/")
+    return "SETUP.md", "names release tag main"
+
+
 def stale_tag_in_documented_url(root):
     """The manual fallback still links the previous release's instructions."""
     replace(root, "README.md", f"blob/{current_pin(root)}/SETUP.md", "blob/v0.9.0/SETUP.md")
@@ -361,6 +372,8 @@ FIXTURES = [
     documented_clone_has_competing_branches,
     documented_clone_is_commented_out,
     stale_tag_in_runbook_prose,
+    prerelease_in_checkout_comparison,
+    wrong_tag_in_agent_comparison,
     stale_tag_in_documented_url,
 ]
 

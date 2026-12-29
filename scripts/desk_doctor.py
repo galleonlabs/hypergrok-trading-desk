@@ -10,6 +10,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass
 
+from check_manifests import documented_clone_branches, mismatched_release_tags
 from cli_contract import (
     ReadOnlyParser,
     add_network_arguments,
@@ -179,8 +180,11 @@ def check_repository(root: str) -> list[Check]:
         if expected_tag is None:
             checks.append(Check("FAIL", "setup pin", "no manifest version to check the pin against"))
         else:
-            pinned = f"--branch {expected_tag}" in setup
-            checks.append(result(pinned, "setup pin", expected_tag, f"SETUP.md does not pin {expected_tag}; this checkout is a half-updated release"))
+            branches = documented_clone_branches(setup)
+            pinned = (bool(branches) and all(branch == expected_tag for branch in branches)
+                      and not mismatched_release_tags(setup, expected_tag))
+            checks.append(result(pinned, "setup pin", expected_tag,
+                                 f"SETUP.md must use --branch {expected_tag} and the same tag for every release reference"))
     except OSError as exc:
         checks.append(Check("FAIL", "setup pin", f"cannot read SETUP.md: {exc}"))
 

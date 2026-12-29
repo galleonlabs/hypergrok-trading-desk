@@ -12,6 +12,7 @@ Usage: python3 scripts/check_manifests.py [repo-root]
 import json
 import os
 import re
+import shlex
 import sys
 
 CANONICAL_NAME = "hypergrok"
@@ -65,11 +66,22 @@ SKILLS_ADD_RE = re.compile(
 )
 # `SETUP.md` section 1 clones a pinned tag, so a `git clone` of this repository
 # in the docs must name the tag of the version the manifests declare.
-CLONE_RE = re.compile(r"git clone[^\n]*")
-CLONE_BRANCH_RE = re.compile(r"--branch(?:=|\s+)([^\s`]+)")
-# Any other way the docs name a release tag: a `blob`/`tree`/`raw` URL into this
-# repository, or prose that quotes the tag the reader is told to install.
-VERSION_TAG_RE = re.compile(r"\bv\d+\.\d+\.\d+\b")
+CLONE_RE = re.compile(r"\bgit[ \t]+clone\b")
+# A tag in prose cannot stand in for the revision an instruction actually uses.
+RELEASE_TAG_RE = re.compile(r"\bv\d+\.\d+\.\d+(?:[-+][\w.-]+)?\b")
+# An explicit Git tag in prose, excluding URL paths and the refs/tags/... example.
+NAMED_TAG_RE = re.compile(r"""(?<![\w/])refs/tags/([\w-][^\s`'"^:]*)""")
+SETUP_GUIDES = ("SETUP.md", "skills/hypergrok-bootstrap/SKILL.md")
+GIT_COMMAND_RE = re.compile(r"(?:^|`|&&|;)[ \t]*git[ \t]+([^`\n;&|]+)", re.MULTILINE)
+REPOSITORY_QUERIES = ("--show-toplevel", "--git-dir", "--is-inside-work-tree")
+CHECKOUT_EQUALITY_RE = re.compile(r"`\s*(?:must\s+)?(?:equals?|matches?|==?)\s*", re.IGNORECASE)
+INVALID_COMPARISON = "<checkout must compare HEAD with the release>"
+# Target the installation links. Artwork and historical reviews also use commit URLs.
+SETUP_LINK_RE = re.compile(
+    rf"(?:{re.escape(REPOSITORY)}/(?:blob|raw|tree)"
+    rf"|{re.escape(REPOSITORY.replace('github.com', 'raw.githubusercontent.com'))})/"
+    r"""([^\s`'"?#)]+?)/(?:SETUP\.md\b|skills/hypergrok-bootstrap\b)""", re.IGNORECASE,
+)
 # `CHANGELOG.md` records every past release and `CONTRIBUTING.md` documents the
 # release procedure against historical tags; both name old versions by design.
 RELEASE_HISTORY_DOCS = ("CHANGELOG.md", "CONTRIBUTING.md")
@@ -251,6 +263,115 @@ def check_skills_pack_target(rel, kind, target, shorthand, skill_names, errors):
         )
 
 
+def clone_branch(line):
+    """Accept one simple clone command in the forms used by the install guides."""
+    command, comment, _ = line.partition("#")
+    if comment and not command[-1:].isspace():
+        return None  # A hash inside a word is not a shell comment.
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        return None
+    if tokens[:2] != ["git", "clone"]:
+        return None
+    args = tokens[2:]
+    branch = None
+    while args and args[0].startswith("-"):
+        option = args.pop(0)
+        if option.startswith("-b") and option != "-b":
+            option, value = "-b", option[2:]
+        elif option in ("--branch", "-b", "--depth") and args:
+            value = args.pop(0)
+        else:
+            option, _, value = option.partition("=")
+        if option == "--depth" and re.fullmatch(r"[1-9][0-9]*", value):
+            continue
+        if option not in ("--branch", "-b") or not value or branch is not None:
+            return None
+        branch = value
+    if not args or args[0] not in (REPOSITORY, REPOSITORY + ".git"):
+        return None
+    # A destination is the only allowed suffix. Reject compound commands and late options.
+    if len(args) > 2 or (len(args) == 2 and not re.fullmatch(r"(?!-)[\w./~-]+", args[1])):
+        return None
+    return branch
+
+
+def documented_clone_branches(text):
+    return [clone_branch(line) for line in text.splitlines()
+            if REPOSITORY in line and CLONE_RE.search(line) and not line.lstrip().startswith("#")]
+
+
+def git_revision(command_line):
+    """Read one checkout or agent comparison operand without running Git."""
+    try:
+        args = shlex.split(command_line, comments=True)
+    except ValueError:
+        return "", "<unreadable Git command>"
+    while args and args[0].startswith("-"):
+        if args.pop(0) in ("-C", "-c", "--git-dir", "--work-tree") and args:
+            args.pop(0)
+    if not args or args[0] not in ("rev-parse", "diff", "show"):
+        return None
+    command = args.pop(0)
+    if command == "rev-parse":
+        if len(args) == 1 and args[0] in REPOSITORY_QUERIES:
+            return command, None
+        for arg in args:
+            if arg.startswith("-") and arg not in ("--verify", "--quiet", "-q", "--end-of-options"):
+                return command, "<unsupported git rev-parse option>"
+    if command == "diff" and not any(arg.removeprefix("./").partition("/")[0] == "agents" for arg in args):
+        return None
+    if command == "show" and not any(":agents/" in arg for arg in args):
+        return None
+    operands = args[:args.index("--")] if "--" in args else args
+    names = [arg for arg in operands if not arg.startswith("-")]
+    if len(names) != 1:
+        return command, "<missing or ambiguous Git revision>"
+    ref = names[0].partition(":")[0] if command == "show" else names[0]
+    return command, ref.removesuffix("^{commit}").removesuffix("^{}")
+
+
+def setup_revisions(text):
+    """A checkout comparison needs both HEAD and a release. HEAD alone is a readback."""
+    for paragraph in re.split(r"\n[ \t]*\n", text):
+        checkout = []
+        previous = None
+        for match in GIT_COMMAND_RE.finditer(paragraph):
+            parsed = git_revision(match.group(1))
+            if parsed is None:
+                continue
+            command, ref = parsed
+            if command == "rev-parse":
+                # Metadata queries can accompany a comparison, never supply either operand.
+                if previous:
+                    end, other = previous
+                    pair = other, ref
+                    compares = CHECKOUT_EQUALITY_RE.fullmatch(paragraph[end:match.start()])
+                    if compares and (None in pair or pair.count("HEAD") != 1):
+                        yield INVALID_COMPARISON
+                previous = match.end(), ref
+                if ref is None:
+                    continue
+                checkout.append(ref)
+                if ref == "HEAD":
+                    continue
+            yield ref
+        if len(checkout) > 1 and ("HEAD" not in checkout or len(set(checkout)) == 1):
+            yield INVALID_COMPARISON
+
+
+def mismatched_release_tags(text, expected, rel="SETUP.md"):
+    """Check Git comparisons, links and prose against the same release."""
+    refs = SETUP_LINK_RE.findall(text)
+    if rel in SETUP_GUIDES:
+        refs.extend(setup_revisions(text))
+    tags = set(RELEASE_TAG_RE.findall(text))
+    tags.update(tag.rstrip(".,;)") for tag in NAMED_TAG_RE.findall(text))
+    tags.update(ref.removeprefix("refs/tags/") for ref in refs)
+    return sorted(tags - {expected})
+
+
 def check_documented_pin(root, version, errors):
     """An instruction file may only name the release it ships in.
 
@@ -276,13 +397,12 @@ def check_documented_pin(root, version, errors):
             continue  # historical records, pinned to the releases they describe
         with open(os.path.join(root, rel), encoding="utf-8") as fh:
             text = fh.read()
-        for tag in sorted(set(VERSION_TAG_RE.findall(text))):
-            if tag != expected:
-                errors.append(
-                    f"{rel}: names release tag {tag}, but the manifests declare "
-                    f"{expected}; an instruction file may only name the release "
-                    "it ships in"
-                )
+        for tag in mismatched_release_tags(text, expected, rel):
+            errors.append(
+                f"{rel}: names release tag {tag}, but the manifests declare "
+                f"{expected}; an instruction file may only name the release "
+                "it ships in"
+            )
         for target in GROK_INSTALL_RE.findall(text):
             if target == CANONICAL_NAME:
                 continue  # marketplace install uses the validated index ref
@@ -291,18 +411,18 @@ def check_documented_pin(root, version, errors):
                 errors.append(
                     f"{rel}: 'grok plugin install {target}' must use '{expected_target}'"
                 )
-        for command in CLONE_RE.findall(text):
-            if REPOSITORY not in command:
-                continue  # cloning something else, or prose about `git clone`
-            found = CLONE_BRANCH_RE.search(command)
+        branches = documented_clone_branches(text)
+        if rel == "SETUP.md" and not branches:
+            errors.append(f"{rel}: missing 'git clone' of this repository with --branch {expected}")
+        for found in branches:
             if not found:
                 errors.append(
                     f"{rel}: 'git clone' of this repository is not pinned; "
                     f"it needs --branch {expected}"
                 )
-            elif found.group(1) != expected:
+            elif found != expected:
                 errors.append(
-                    f"{rel}: 'git clone --branch {found.group(1)}' does not pin "
+                    f"{rel}: 'git clone --branch {found}' does not pin "
                     f"the version the manifests declare (expected {expected})"
                 )
 

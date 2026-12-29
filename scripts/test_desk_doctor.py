@@ -64,9 +64,9 @@ class DeskDoctorTest(unittest.TestCase):
     def make_repo(self, root):
         """A checkout that publishes an inventory and then satisfies it."""
         with open(os.path.join(root, "plugin.json"), "w", encoding="utf-8") as handle:
-            json.dump({"version": "1.3.0"}, handle)
+            json.dump({"version": "1.3.1"}, handle)
         with open(os.path.join(root, "SETUP.md"), "w", encoding="utf-8") as handle:
-            handle.write("git clone --branch v1.3.0 repo\n")
+            handle.write("git clone --branch v1.3.1 https://github.com/galleonlabs/hypergrok-trading-desk.git\n")
             handle.writelines(f"| `agents/{name}.md` | role |\n" for name in self.AGENTS)
         os.makedirs(os.path.join(root, "skills"))
         with open(os.path.join(root, "skills", "README.md"), "w", encoding="utf-8") as handle:
@@ -203,6 +203,99 @@ class DeskDoctorTest(unittest.TestCase):
                 json.dump({"version": "1.4.0"}, handle)
             checks = desk_doctor.check_repository(root)
             self.assertTrue(any(check.status == "FAIL" and check.name == "setup pin" for check in checks), checks)
+
+    def test_offline_doctor_checks_the_clone_and_other_setup_tags(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.make_repo(root)
+            path = os.path.join(root, "SETUP.md")
+            with open(path, encoding="utf-8") as handle:
+                setup = handle.read()
+            repo = "https://github.com/galleonlabs/hypergrok-trading-desk.git"
+            clone = f"git clone --branch v1.3.1 {repo}"
+            links = repo.removesuffix(".git")
+            for command, expected in (
+                (f"git clone --branch v1.3.11 {repo}", 1),
+                (f"git clone --branch v1.3.1-rc1 {repo}", 1),
+                (f"git clone --branch v1.3.1 --branch main {repo}", 1),
+                (f"git clone {repo}", 1),
+                (f"git clone {repo} # --branch v1.3.1", 1),
+                (f"# git clone --branch v1.3.1 {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo}#other", 1),
+                (f"git clone --branch v1.3.1 -b main {repo}", 1),
+                (f"git clone -bmain --branch v1.3.1 {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo} -b main", 1),
+                (f"git clone --branch v1.3.1 {repo} && git clone {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo};git clone {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo}\ngit clone {repo}", 1),
+                (f"git clone --branch v1.3.1 {repo} 'unfinished", 1),
+                (clone + "\ngit rev-parse 'refs/tags/v1.3.0^{commit}'", 1),
+                (clone + "\ngit rev-parse 'refs/tags/v1.3.1-rc1^{commit}'", 1),
+                (clone + "\ngit rev-parse 'v1.3.1-rc1^{commit}'", 1),
+                (clone + "\ngit rev-parse --verify 'refs/heads/main^{commit}'", 1),
+                (clone + "\ngit -C /workspace/hypergrok rev-parse 'refs/heads/main^{commit}'", 1),
+                (clone + "\ngit rev-parse 'v1.3.1~1^{commit}'", 1),
+                (clone + "\ngit diff --exit-code main -- agents/", 1),
+                (clone + "\ngit diff --quiet refs/heads/main -- ./agents/lead.md", 1),
+                (clone + "\ngit show 'HEAD:agents/lead.md'", 1),
+                (clone + "\ngit diff --exit-code refs/tags/main -- agents/", 1),
+                (clone + "\ngit diff --exit-code refs/tags/... -- agents/", 1),
+                (clone + "\ngit show 'refs/tags/v1.3.0:agents/lead.md'", 1),
+                (clone + "\nThe reviewed release is `v1.3.0`.", 1),
+                (clone + "\nThe reviewed release is `refs/tags/main`.", 1),
+                (clone + f"\n{links}/blob/main/SETUP.md", 1),
+                (clone + f"\n{links}/raw/refs/tags/v1.3.1/SETUP.md", 0),
+                (clone + "\ngit rev-parse --show-toplevel", 0),
+                (clone + "\ngit rev-parse --git-dir", 0),
+                (clone + "\ngit -C 'local checkout' rev-parse --is-inside-work-tree", 0),
+                (clone + "\ngit rev-parse --git-dir && git rev-parse HEAD", 0),
+                (clone + "\ngit rev-parse --show-unknown", 1),
+                (clone + "\ngit rev-parse --git-dir HEAD", 1),
+                (clone + "\ngit rev-parse --is-inside-work-tree v1.3.1", 1),
+                (clone + "\ngit rev-parse --git-dir=main v1.3.1", 1),
+                (clone + "\ngit rev-parse --git-dir && git rev-parse refs/heads/main", 1),
+                (clone + "\ngit -C 'local checkout' rev-parse --verify 'v1.3.1^{commit}'", 0),
+                (clone + "\ngit rev-parse HEAD\ngit rev-parse --verify 'v1.3.1^{commit}'", 0),
+                (clone + "\ngit diff --exit-code v1.3.1 -- agents/\ngit show 'v1.3.1:agents/lead.md'", 0),
+                (clone + "\ngit rev-parse 'refs/tags/v1.3.1^{commit}'\ngit show 'refs/tags/v1.3.1:agents/lead.md'", 0),
+                (f"git clone --branch=v1.3.1 {repo}", 0),
+                (f"git clone --depth=1 -bv1.3.1 {repo}", 0),
+                (f"git clone --depth 1 -b 'v1.3.1' {repo} hypergrok # --branch main", 0),
+            ):
+                with self.subTest(command=command):
+                    with open(path, "w", encoding="utf-8") as handle:
+                        handle.write(setup.replace(clone, command))
+                        handle.write("The exact option is `--branch v1.3.1`.\n")
+                    with redirect_stdout(io.StringIO()) as output:
+                        code = desk_doctor.main(["--json", "--offline", "--repo-root", root])
+                    self.assertEqual(code, expected)
+                    checks = json.loads(output.getvalue())["checks"]
+                    self.assertEqual([c["name"] for c in checks if c["status"] == "FAIL"],
+                                     ["setup pin"] if expected else [])
+
+    def test_existing_checkout_compares_head_to_the_release(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.make_repo(root)
+            path = os.path.join(root, "SETUP.md")
+            with open(path, encoding="utf-8") as handle:
+                setup = handle.read()
+            tag = "'refs/tags/v1.3.1^{commit}'"
+            for left, right, expected in (
+                ("HEAD", tag, "PASS"),
+                ("--verify 'HEAD^{commit}'", tag, "PASS"),
+                ("HEAD", "HEAD", "FAIL"),
+                (tag, tag, "FAIL"),
+                ("HEAD", "--verify", "FAIL"),
+                ("HEAD", "--git-dir", "FAIL"),
+                ("--is-inside-work-tree", tag, "FAIL"),
+                ("HEAD", "--show-toplevel", "FAIL"),
+                ("HEAD", "refs/heads/main", "FAIL"),
+            ):
+                for prefix in ("", "Check `git rev-parse --is-inside-work-tree`. ", f"Read `git rev-parse {tag}`. "):
+                    with self.subTest(left=left, right=right, prefix=prefix):
+                        with open(path, "w", encoding="utf-8") as handle:
+                            handle.write(setup + f"\n{prefix}`git rev-parse {left}` must equal `git rev-parse {right}`.\n")
+                        check = self.named(desk_doctor.check_repository(root), "setup pin")
+                        self.assertEqual(check.status, expected, check)
 
     def test_result_line_does_not_count_a_skip_as_passed(self):
         checks = [desk_doctor.Check("PASS", "release", "ok"), desk_doctor.Check("WARN", "risk limits", "not written"),
